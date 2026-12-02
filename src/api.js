@@ -1,4 +1,5 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+const rawBase = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+const API_BASE = /^https?:\/\//i.test(rawBase) && !rawBase.endsWith('/api') ? `${rawBase}/api` : rawBase;
 
 export const apiUrl = (path) => API_BASE + (path.startsWith('/') ? path : '/' + path);
 
@@ -8,6 +9,10 @@ export async function api(path, opts = {}) {
     headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
+  const ct = res.headers.get('content-type') || '';
+  if (ct.includes('text/html')) {
+    throw new Error('Backend URL is not configured (API returned HTML instead of JSON). Set VITE_API_BASE_URL to your Render URL.');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const e = new Error(data.error || `Request failed (${res.status})`);
