@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, dt } from '../api';
+import { api, apiUrl, dt } from '../api';
 import { ErrorBox, useAction } from '../components/ui.jsx';
 
 const n = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('en-IN'));
@@ -27,7 +27,7 @@ export default function Traffic() {
   const upload = (f) =>
     f && up.run(async () => {
       setDone(null);
-      const res = await fetch('/api/traffic/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
+      const res = await fetch(apiUrl('/traffic/upload?name=' + encodeURIComponent(f.name)), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
       const d = await res.json();
       if (!res.ok) throw Object.assign(new Error(d.error), { details: d.details });
       setDone(d);

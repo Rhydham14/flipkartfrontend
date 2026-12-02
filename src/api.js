@@ -1,5 +1,9 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '');
+
+export const apiUrl = (path) => API_BASE + (path.startsWith('/') ? path : '/' + path);
+
 export async function api(path, opts = {}) {
-  const res = await fetch('/api' + path, {
+  const res = await fetch(apiUrl(path), {
     method: opts.method || 'GET',
     headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
