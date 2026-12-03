@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, dt, inr } from '../api';
+import { FLIPKART_SITE_URL } from '../config.js';
 import { ErrorBox, Thumb, useAction } from '../components/ui.jsx';
 
 const LEVEL = { warn: ['Note', 'late'], tip: ['Difference', 'soon'], info: ['Fact', 'info'], ok: ['In range', 'good'] };
@@ -94,7 +95,7 @@ function Card({ it, fixes }) {
           <tbody>
             {it.competitors.map((c) => (
               <tr key={c.pid}>
-                <td><a href={`https://www.flipkart.com/product/p/itme?pid=${c.pid}`} target="_blank" rel="noreferrer">{c.title}</a></td>
+                <td><a href={`${FLIPKART_SITE_URL}/product/p/itme?pid=${c.pid}`} target="_blank" rel="noreferrer">{c.title}</a></td>
                 <td>{c.price ? inr(c.price) : '—'}</td><td>{c.mrp ? inr(c.mrp) : '—'}</td><td>{c.discount ?? '—'}%</td>
                 <td>{c.rating ? `${c.rating}★ (${c.ratingCount})` : 'No ratings'}</td><td>{c.assured ? 'Yes' : ''}</td>
               </tr>

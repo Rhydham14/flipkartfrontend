@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { GEMINI_KEY_URL } from '../config.js';
 import Icon from './icons.jsx';
 import { ErrorBox, useAction } from './ui.jsx';
 
@@ -122,7 +123,7 @@ export default function GeminiPanel({ open, onClose }) {
             <h3>Connect Gemini</h3>
             <p className="muted">Add your free Gemini API key once in Settings. Then you can ask anything about your store and create product images.</p>
             <Link className="btn primary" to="/settings" onClick={onClose}>Open Settings</Link>
-            <a className="small" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a free key from Google AI Studio</a>
+            <a className="small" href={GEMINI_KEY_URL} target="_blank" rel="noreferrer">Get a free key from Google AI Studio</a>
           </div>
         ) : (
           <>

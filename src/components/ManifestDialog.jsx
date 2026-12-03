@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, apiUrl, dt } from '../api';
+import { api, apiFetch, dt } from '../api';
 import { ErrorBox, useAction } from './ui.jsx';
 
 // The courier pickup sheet. Flipkart tells us which courier groups have packed orders waiting, then makes one PDF per group.
@@ -13,7 +13,7 @@ export default function ManifestDialog({ onClose }) {
 
   const generate = (group) =>
     make.run(async () => {
-      const res = await fetch(apiUrl('/fulfilment/manifest'), {
+      const res = await apiFetch('/fulfilment/manifest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ vendorGroupCode: group.vendorGroupCode, isMps: !!group.isMps, locationId: info?.locationId, pickUpDate: group.pickUpDate }),

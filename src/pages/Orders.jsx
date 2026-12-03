@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { api, apiUrl, dt, inr } from '../api';
+import { api, apiLink, dt, inr } from '../api';
 import { COURIER, GROUPS, STATES_IN, sendBy, statusText } from '../labels.js';
 import { Empty, ErrorBox, Pager, Thumb, useAction } from '../components/ui.jsx';
 import ManifestDialog from '../components/ManifestDialog.jsx';
@@ -61,7 +61,7 @@ export default function Orders({ refreshKey }) {
         <h2>Orders</h2>
         <div className="row" style={{ marginBottom: 0 }}>
           <button onClick={() => setManifest(true)}>Courier manifest</button>
-          <a className="btn" href={apiUrl('/orders?format=csv&' + qs())}>Download as Excel (CSV)</a>
+          <a className="btn" href={apiLink('/orders?format=csv&' + qs())}>Download as Excel (CSV)</a>
         </div>
       </div>
       <div className="row tabs">
@@ -76,7 +76,7 @@ export default function Orders({ refreshKey }) {
       {picked.length > 0 && (
         <div className="card row">
           <b>{picked.length} selected</b>
-          <a className="btn" target="_blank" rel="noreferrer" href={apiUrl('/actions/labels?ids=' + picked.join(','))}>Print labels</a>
+          <a className="btn" target="_blank" rel="noreferrer" href={apiLink('/actions/labels?ids=' + picked.join(','))}>Print labels</a>
           <button className="primary" disabled={bulk.busy} onClick={bulkDispatch}>Mark ready for pickup</button>
           <button onClick={() => setPicked([])}>Clear</button>
         </div>
@@ -187,9 +187,9 @@ function Detail({ o, images = {}, onClose, onChanged }) {
                 Ready for pickup
               </button>
             )}
-            <a className="btn" target="_blank" rel="noreferrer" href={apiUrl(`/orders/${o.shipmentId}/labels`)}>Print label</a>
-            <a className="btn" target="_blank" rel="noreferrer" href={apiUrl(`/orders/${o.shipmentId}/invoices`)}>Invoice</a>
-            <a className="btn" target="_blank" rel="noreferrer" title="Label without the invoice. Does not change the order's status." href={apiUrl(`/fulfilment/label-only?ids=${o.shipmentId}&reprint=true`)}>Label only</a>
+            <a className="btn" target="_blank" rel="noreferrer" href={apiLink(`/orders/${o.shipmentId}/labels`)}>Print label</a>
+            <a className="btn" target="_blank" rel="noreferrer" href={apiLink(`/orders/${o.shipmentId}/invoices`)}>Invoice</a>
+            <a className="btn" target="_blank" rel="noreferrer" title="Label without the invoice. Does not change the order's status." href={apiLink(`/fulfilment/label-only?ids=${o.shipmentId}&reprint=true`)}>Label only</a>
           </div>
         )}
         {o.state !== 'CANCELLED' && <SelfShip o={o} onChanged={onChanged} />}

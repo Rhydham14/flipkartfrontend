@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, apiUrl, dt } from '../api';
+import { api, apiFetch, dt } from '../api';
+import { SELLER_HUB_URL } from '../config.js';
 import { ErrorBox, useAction } from '../components/ui.jsx';
 
 const n = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('en-IN'));
@@ -8,7 +9,7 @@ const n = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleStri
 // when there is no session and brings the seller back to this page after login; when already
 // logged in it opens the report page directly. (A browser can't read another site's login state,
 // so one link handles both cases.)
-const SELLER_HUB_TRAFFIC_URL = 'https://seller.flipkart.com/index.html#dashboard/growth/seller-insights?section=purchase_funnel&selectedPeriod=last_30_days';
+const SELLER_HUB_TRAFFIC_URL = SELLER_HUB_URL + '/index.html#dashboard/growth/seller-insights?section=purchase_funnel&selectedPeriod=last_30_days';
 
 export default function Traffic() {
   const [sum, setSum] = useState(null);
@@ -27,7 +28,7 @@ export default function Traffic() {
   const upload = (f) =>
     f && up.run(async () => {
       setDone(null);
-      const res = await fetch(apiUrl('/traffic/upload?name=' + encodeURIComponent(f.name)), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
+      const res = await apiFetch('/traffic/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
       const d = await res.json();
       if (!res.ok) throw Object.assign(new Error(d.error), { details: d.details });
       setDone(d);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, dt } from '../api';
+import { GEMINI_KEY_URL } from '../config.js';
 import { ErrorBox, useAction } from '../components/ui.jsx';
 
 function GeminiSettings() {
@@ -30,7 +31,7 @@ function GeminiSettings() {
       <h3>Gemini AI (free)</h3>
       <p className="muted">
         Lets you ask Gemini anything and create images from the ✨ button. Get a free key at{' '}
-        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Google AI Studio</a>, then paste it here. It is stored encrypted and never shown again.
+        <a href={GEMINI_KEY_URL} target="_blank" rel="noreferrer">Google AI Studio</a>, then paste it here. It is stored encrypted and never shown again.
       </p>
       <ErrorBox error={a.error} />
       {msg && <div className="okbox">{msg}</div>}
