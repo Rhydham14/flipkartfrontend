@@ -6,6 +6,7 @@ import Icon from './components/icons.jsx';
 import { SideArt } from './components/art.jsx';
 import { useTheme } from './components/theme.js';
 import GeminiPanel from './components/GeminiPanel.jsx';
+import { BellButton, NotificationPanel, useNotifications } from './components/Notifications.jsx';
 import Setup from './pages/Setup.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import Orders from './pages/Orders.jsx';
@@ -73,6 +74,7 @@ export default function App() {
   const [gem, setGem] = useState(false);
   const [taskCount, setTaskCount] = useState({ open: 0, high: 0 });
   const [theme, toggleTheme] = useTheme();
+  const notif = useNotifications(!!status?.configured);
   const [collapsed, setCollapsed] = useState(() => {
     try { return localStorage.getItem('sidebarCollapsed') === '1'; } catch { return false; }
   });
@@ -133,6 +135,7 @@ export default function App() {
       <header className="topbar">
         <button className="menu-btn" aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
         <Brand />
+        <BellButton n={notif} className="bell-top" />
         <button className="theme-top" aria-label="Toggle dark mode" onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
       </header>
       <div className={'backdrop' + (menu ? ' show' : '')} onClick={() => setMenu(false)} />
@@ -156,6 +159,7 @@ export default function App() {
             </div>
           ))}
         </nav>
+        <BellButton n={notif} className="theme-btn" label />
         <button className="theme-btn gem-side" onClick={() => { setGem(true); setMenu(false); }} title="Ask Gemini">
           <span className="ico"><Icon name="sparkle" size={18} /></span><span className="label">Ask Gemini</span>
         </button>
@@ -189,6 +193,7 @@ export default function App() {
         </Routes>
       </main>
       <button className="gem-fab" onClick={() => setGem(true)} aria-label="Ask Gemini" title="Ask Gemini"><Icon name="sparkle" size={22} /></button>
+      <NotificationPanel n={notif} />
       <GeminiPanel open={gem} onClose={() => setGem(false)} />
     </div>
   );

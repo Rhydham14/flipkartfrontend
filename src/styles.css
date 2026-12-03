@@ -597,3 +597,33 @@ button.mini { min-height: 32px; padding: 4px 12px; font-size: 12px; border-radiu
 .nav-badge.hot { background: var(--bad); color: #fff; }
 .shell.collapsed .nav-badge { display: none; }
 @media (max-width: 720px) { .task { flex-wrap: wrap; } .task-actions { width: 100%; padding-left: 32px; } }
+
+/* ---------- notifications ---------- */
+.bell-ico { position: relative; }
+.bell-badge {
+  position: absolute; top: -6px; right: -8px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px;
+  background: var(--bad); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1; display: grid; place-items: center;
+}
+.topbar .bell-top { margin-left: auto; min-height: 40px; width: 40px; padding: 0; border-radius: 12px; }
+.topbar .bell-top + .theme-top { margin-left: 0; }
+.notif-bg { position: fixed; inset: 0; z-index: 60; }
+.notif-panel {
+  position: fixed; z-index: 61; top: 16px; right: 16px; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+  display: flex; flex-direction: column; padding: 0; overflow: hidden; background: var(--glass-strong);
+  box-shadow: 0 24px 70px rgba(8, 12, 30, .35);
+}
+@media (max-width: 900px) { .notif-panel { top: 64px; max-height: calc(100vh - 80px); } }
+.notif-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
+.notif-head h3 { margin: 0; flex: 1; }
+.notif-x { width: 32px; min-height: 32px; padding: 0; border-radius: 10px; background: transparent; border-color: transparent; box-shadow: none; }
+.notif-sum { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 10px; }
+.notif-sum a { padding: 4px 12px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); color: inherit; text-decoration: none; font-size: 13px; }
+.notif-list { overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.notif-row { display: flex; gap: 10px; align-items: flex-start; padding: 11px 16px; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.notif-row:hover { background: var(--surface-2); }
+.notif-row.unread { background: var(--primary-soft); }
+.notif-body { display: grid; gap: 2px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.notif-time { white-space: nowrap; }
+.notif-empty { padding: 28px 16px; text-align: center; }
+.notif-perm { margin: 10px 16px 14px; }
+.notif-foot { padding: 10px 16px 14px; border-top: 1px solid var(--line); }
