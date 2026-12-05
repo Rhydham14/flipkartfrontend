@@ -14,6 +14,10 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const KIND = {
   new_order: ['orders', 'var(--primary)'],
   label_ready: ['send', 'var(--ok)'],
+  sale_recorded: ['cart', 'var(--ok)'],
+  return_recorded: ['returns', 'var(--bad)'],
+  inventory_alert: ['products', 'var(--warn)'],
+  unmapped_sku: ['link', 'var(--primary)'],
   task: ['check', 'var(--warn)'],
 };
 
@@ -34,12 +38,17 @@ export function useNotifications(enabled) {
       const d = await api('/notifications');
       setData(d);
       const ids = new Set(d.events.map((e) => e.id));
-      if (known.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      if (known.current) {
         const fresh = d.events.filter((e) => !known.current.has(e.id) && new Date(e.at) > new Date(read(SEEN_KEY) || 0));
-        fresh.slice(0, 3).forEach((e) => {
-          try { new Notification(e.title, { body: e.text, tag: e.id }); } catch {}
-        });
-        if (fresh.length > 3) { try { new Notification('Seller Hub', { body: `${fresh.length - 3} more updates`, tag: 'more' }); } catch {} }
+        if (fresh.some((e) => e.type === 'sale_recorded' || e.type === 'return_recorded' || e.type === 'unmapped_sku')) {
+          window.dispatchEvent(new Event('accounts-changed'));
+        }
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          fresh.slice(0, 3).forEach((e) => {
+            try { new Notification(e.title, { body: e.text, tag: e.id }); } catch {}
+          });
+          if (fresh.length > 3) { try { new Notification('Seller Hub', { body: `${fresh.length - 3} more updates`, tag: 'more' }); } catch {} }
+        }
       }
       known.current = ids;
     } catch {}
@@ -104,10 +113,12 @@ export function NotificationPanel({ n }) {
           <button className="notif-x" aria-label="Close" onClick={() => n.setOpen(false)}><Icon name="close" size={16} /></button>
         </div>
 
-        {d && (d.pending.toPack > 0 || d.pending.readyToPrint > 0) && (
+        {d && (d.pending.toPack > 0 || d.pending.readyToPrint > 0 || d.pending.lowStock > 0 || d.pending.unmappedSkus > 0) && (
           <div className="notif-sum">
-            <Link to="/orders?group=todo" onClick={close}><b>{d.pending.toPack}</b> to pack</Link>
-            <Link to="/orders?group=todo" onClick={close}><b>{d.pending.readyToPrint}</b> ready to print</Link>
+            {d.pending.toPack > 0 && <Link to="/orders?group=todo" onClick={close}><b>{d.pending.toPack}</b> to pack</Link>}
+            {d.pending.readyToPrint > 0 && <Link to="/orders?group=todo" onClick={close}><b>{d.pending.readyToPrint}</b> ready to print</Link>}
+            {d.pending.lowStock > 0 && <Link to="/accounts/inventory" onClick={close}><b>{d.pending.lowStock}</b> low stock</Link>}
+            {d.pending.unmappedSkus > 0 && <Link to="/accounts/sales?tab=unmapped" onClick={close}><b>{d.pending.unmappedSkus}</b> unmapped</Link>}
           </div>
         )}
 
@@ -138,7 +149,7 @@ export function NotificationPanel({ n }) {
               </Link>
             );
           })}
-          {d && !n.events.length && d.tasks.open === 0 && <div className="muted small notif-empty">You're all caught up. New orders and labels ready to print will show here.</div>}
+          {d && !n.events.length && d.tasks.open === 0 && <div className="muted small notif-empty">You're all caught up. Orders, sales, returns, and inventory alerts will show here.</div>}
           {!d && <div className="muted small notif-empty">Loading…</div>}
         </div>
 
