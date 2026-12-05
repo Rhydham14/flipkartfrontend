@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 
 const KEY = 'theme';
-const system = () => (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+// The app is white by default, whatever the computer's own setting is; dark mode is only on when chosen with the toggle.
+const system = () => 'light';
 const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
 export function applyTheme() {
   const t = saved();
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-  else delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = 'light';
 }
 
 // Returns [current, toggle]. "current" is what is on screen right now.
