@@ -110,7 +110,12 @@ export default function Orders({ refreshKey }) {
                   </td>
                   <td><span className="pill">{statusText(o.state)}</span></td>
                   <td>{inr(o.amount)}</td>
-                  <td>{dt(o.orderDate)}</td>
+                  <td>
+                    <div>{dt(o.orderDate)}</div>
+                    {o.state === 'DELIVERED' && o.deliveredAt && (
+                      <div className="muted small">Delivered: {dt(o.deliveredAt)}</div>
+                    )}
+                  </td>
                   <td>{s ? <span className={'tag ' + s.tone}>{s.text}</span> : <span className="muted">—</span>}</td>
                 </tr>
               );
@@ -160,6 +165,7 @@ function Detail({ o, images = {}, onClose, onChanged }) {
         <table>
           <tbody>
             {row('Ordered on', dt(o.orderDate))}
+            {row('Delivered on', o.state === 'DELIVERED' && o.deliveredAt ? dt(o.deliveredAt) : undefined)}
             {row('Send by', dt(o.dispatchByDate))}
             {row('Payment', item.paymentType === 'COD' ? 'Cash on delivery' : item.paymentType === 'PREPAID' ? 'Paid online' : item.paymentType)}
             {row('Selling price', p.sellingPrice !== undefined && inr(p.sellingPrice))}
