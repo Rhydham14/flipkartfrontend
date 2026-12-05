@@ -18,7 +18,6 @@ import Suggestions from './pages/Suggestions.jsx';
 import Traffic from './pages/Traffic.jsx';
 import Tasks from './pages/Tasks.jsx';
 import Settings from './pages/Settings.jsx';
-import ActionGate from './components/ActionGate.jsx';
 import AccOverview from './pages/accounts/Overview.jsx';
 import AccSales from './pages/accounts/Sales.jsx';
 import AccInventory from './pages/accounts/Inventory.jsx';
@@ -49,7 +48,7 @@ const ACCOUNT_SECTIONS = [
     ['/accounts/expenses', 'Expenses', 'receipt'],
   ]],
   ['Money', [
-    ['/accounts/bank', 'Bank & settlements', 'bank'],
+    ['/accounts/bank', 'Bank', 'bank'],
     ['/accounts/pnl', 'Profit & loss', 'traffic'],
     ['/accounts/investment', 'Investment', 'rupee'],
   ]],
@@ -146,11 +145,11 @@ export default function App() {
     const t = setInterval(poll, 15000);
     return () => clearInterval(t);
   }, [status?.configured, poll]);
-  useTableLabels(!!status?.configured);
+  useTableLabels(!!status?.configured || inAccounts);
 
   if (!status) return <div className="center muted">Loading…</div>;
   if (status.error) return <div className="center err">Cannot reach the app server: {status.error}</div>;
-  if (!status.configured) return <Setup onDone={refresh} />;
+  if (!status.configured && !inAccounts) return <Setup onDone={refresh} />;
 
   return (
     <div className="app">
@@ -191,15 +190,17 @@ export default function App() {
         <button className="theme-btn gem-side" onClick={() => { setGem(true); setMenu(false); }} title="Ask Gemini">
           <span className="ico"><Icon name="sparkle" size={18} /></span><span className="label">Ask Gemini</span>
         </button>
-        <div className="sync">
-          <SideArt />
-          <div className="sync-text">
-            <span className={'dot' + (sync.busy ? ' busy' : sync.problem ? ' bad' : '')} />
-            {sync.busy ? 'Checking Flipkart…' : `Checked ${ago(sync.at)}`}
-            {sync.problem && !sync.busy && <div>Some details could not be updated</div>}
+        {!inAccounts && (
+          <div className="sync">
+            <SideArt />
+            <div className="sync-text">
+              <span className={'dot' + (sync.busy ? ' busy' : sync.problem ? ' bad' : '')} />
+              {sync.busy ? 'Checking Flipkart…' : `Checked ${ago(sync.at)}`}
+              {sync.problem && !sync.busy && <div>Some details could not be updated</div>}
+            </div>
+            <button onClick={runSync} disabled={sync.busy} title="Refresh now"><Icon name="refresh" size={16} /><span className="label">Refresh now</span></button>
           </div>
-          <button onClick={runSync} disabled={sync.busy} title="Refresh now"><Icon name="refresh" size={16} /><span className="label">Refresh now</span></button>
-        </div>
+        )}
       </aside>
       <main>
         <Routes>
@@ -226,7 +227,6 @@ export default function App() {
       </div>
       <button className="gem-fab" onClick={() => setGem(true)} aria-label="Ask Gemini" title="Ask Gemini"><Icon name="sparkle" size={22} /></button>
       <NotificationPanel n={notif} />
-      <ActionGate enabled />
       <GeminiPanel open={gem} onClose={() => setGem(false)} />
     </div>
   );

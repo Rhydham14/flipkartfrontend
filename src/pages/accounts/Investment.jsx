@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api';
+import Icon from '../../components/icons.jsx';
 import { Empty, ErrorBox, Stat, useAction } from '../../components/ui.jsx';
 import { announce, dShort, money, today, useLoad } from './shared.jsx';
 
@@ -31,7 +32,7 @@ export default function Investment() {
           <input type="date" value={f.date} onChange={set('date')} required />
           <input type="number" min="0.01" step="0.01" placeholder="Amount ₹" value={f.amount} onChange={set('amount')} required />
           <input placeholder="Note (optional)" value={f.note} onChange={set('note')} />
-          <button className="primary" disabled={add.busy}>Add</button>
+          <button className="primary" disabled={add.busy}><Icon name="plus" size={16} />Add</button>
         </div>
         <ErrorBox error={add.error || del.error} />
       </form>
@@ -47,7 +48,7 @@ export default function Investment() {
                   <td><span className={'tag ' + (r.category === 'investment' ? 'good' : 'soon')}>{r.category === 'investment' ? 'Put in' : 'Taken out'}</span></td>
                   <td className="muted">{r.note}</td>
                   <td>{money(r.amount)}</td>
-                  <td><button className="mini danger" disabled={del.busy} onClick={() => confirm('Delete this entry?') && del.run(async () => { await api('/accounts/bank/txn/' + r._id, { method: 'DELETE' }); announce(); })}>Delete</button></td>
+                  <td style={{ textAlign: 'right' }}><button type="button" className="icon-btn danger-soft" title="Delete entry" aria-label="Delete entry" disabled={del.busy} onClick={() => confirm('Delete this entry?') && del.run(async () => { await api('/accounts/bank/txn/' + r._id, { method: 'DELETE' }); announce(); })}><Icon name="trash" size={16} /></button></td>
                 </tr>
               ))}
             </tbody>

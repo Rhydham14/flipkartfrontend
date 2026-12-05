@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
+import Icon from '../../components/icons.jsx';
 
 // Fired after anything changes in Accounts (a return answered, an entry added) so every open screen reloads.
 export const CHANGED = 'accounts-changed';
@@ -46,7 +47,11 @@ export function Modal({ title, onClose, children, wide }) {
       <div className="drawer" style={wide ? { width: 'min(760px, 100%)' } : undefined} onClick={(e) => e.stopPropagation()}>
         <div className="row between">
           <h3 style={{ margin: 0 }}>{title}</h3>
-          {onClose && <button className="mini" onClick={onClose}>Close</button>}
+          {onClose && (
+            <button type="button" className="icon-btn ghost" aria-label="Close" title="Close" onClick={onClose}>
+              <Icon name="close" size={16} />
+            </button>
+          )}
         </div>
         {children}
       </div>
@@ -58,6 +63,6 @@ export const Amount = ({ v, tone }) => <span className={tone === 'auto' ? (v < 0
 
 export const NotStarted = () => (
   <div className="infobox">
-    Accounts are not started yet. Open <b>Accounts → Overview</b> and press <b>Start accounts</b> so stock, sales and the bank balance begin following your orders.
+    Accounts are not started yet. Open <b>Accounts → Overview</b> and press <b>Start accounts</b> to begin tracking inventory, sales, expenses and your bank balance.
   </div>
 );

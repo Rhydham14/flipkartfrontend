@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../../api';
+import Icon from '../../components/icons.jsx';
 import { Empty, ErrorBox, Stat, useAction } from '../../components/ui.jsx';
 import { RangeSelect, announce, dShort, money, rangeQuery, today, useLoad } from './shared.jsx';
 
@@ -41,7 +42,7 @@ export default function Expenses() {
           <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
             <input type="checkbox" checked={f.paidFromBank} onChange={set('paidFromBank')} /> Paid from bank
           </label>
-          <button className="primary" disabled={add.busy}>Add</button>
+          <button className="primary" disabled={add.busy}><Icon name="plus" size={16} />Add</button>
         </div>
         <ErrorBox error={add.error || del.error} />
       </form>
@@ -61,7 +62,7 @@ export default function Expenses() {
                     <tr key={e._id}>
                       <td>{dShort(e.date)}</td><td><span className="tag info">{e.category}</span></td><td>{e.vendor || '—'}</td><td className="muted">{e.note}</td>
                       <td>{money(e.amount)}</td>
-                      <td><button className="mini danger" disabled={del.busy} onClick={() => confirm('Delete this expense?') && del.run(async () => { await api('/accounts/expenses/' + e._id, { method: 'DELETE' }); announce(); })}>Delete</button></td>
+                      <td style={{ textAlign: 'right' }}><button type="button" className="icon-btn danger-soft" title="Delete expense" aria-label="Delete expense" disabled={del.busy} onClick={() => confirm('Delete this expense?') && del.run(async () => { await api('/accounts/expenses/' + e._id, { method: 'DELETE' }); announce(); })}><Icon name="trash" size={16} /></button></td>
                     </tr>
                   ))}
                 </tbody>

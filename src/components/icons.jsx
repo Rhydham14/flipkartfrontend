@@ -26,6 +26,8 @@ const P = {
   send: 'M22 2 11 13M22 2l-7 20-4-9-9-4Z',
   image: 'M4 5h16v14H4zM4 16l4-4 4 4 3-3 5 5M9 10h.01',
   plus: 'M12 5v14M5 12h14',
+  edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z',
+  history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
   trash: 'M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14',
   download: 'M12 3v12m0 0-4-4m4 4 4-4M4 21h16',
   check: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9',

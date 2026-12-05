@@ -25,12 +25,12 @@ export default function ProfitLoss() {
       <div className="card" style={{ maxWidth: 640 }}>
         <table>
           <tbody>
-            <Line label="Sales" value={s.revenue} note={`${s.orders} orders shipped (returns before payment are left out)`} />
-            <Line label="Cost of goods sold" value={s.cogs} sign="−" note="Cost price of what shipped, less what came back into stock" />
+            <Line label="Sales" value={s.revenue} note={`${s.orders} sales (returned sales are excluded)`} />
+            <Line label="Cost of goods sold" value={s.cogs} sign="−" note="Cost price of items sold, less returned stock" />
             <Line label="Gross profit" value={s.grossProfit} strong />
-            <Line label="Flipkart fees" value={s.fees} sign="−" />
+            <Line label="Fees & charges" value={s.fees} sign="−" />
             <Line label="Expenses" value={s.expenses} sign="−" />
-            <Line label="Returns, cancellations & penalties" value={s.returnsAndPenalties} sign="−" note="Amounts you deducted when answering a return or cancellation" />
+            <Line label="Returns & refunds" value={s.returnsAndPenalties} sign="−" note="Refunds and deductions recorded on returns" />
             <Line label={s.netProfit < 0 ? 'Net loss' : 'Net profit'} value={s.netProfit} strong />
           </tbody>
         </table>
