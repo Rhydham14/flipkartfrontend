@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { api } from './api';
 import { ago } from './labels.js';
 import Icon from './components/icons.jsx';
@@ -18,8 +18,16 @@ import Suggestions from './pages/Suggestions.jsx';
 import Traffic from './pages/Traffic.jsx';
 import Tasks from './pages/Tasks.jsx';
 import Settings from './pages/Settings.jsx';
+import ActionGate from './components/ActionGate.jsx';
+import AccOverview from './pages/accounts/Overview.jsx';
+import AccSales from './pages/accounts/Sales.jsx';
+import AccInventory from './pages/accounts/Inventory.jsx';
+import AccExpenses from './pages/accounts/Expenses.jsx';
+import AccBank from './pages/accounts/Bank.jsx';
+import AccPnl from './pages/accounts/ProfitLoss.jsx';
+import AccInvestment from './pages/accounts/Investment.jsx';
 
-const sections = [
+const HUB_SECTIONS = [
   ['Sell', [
     ['/', 'Home', 'home'],
     ['/tasks', 'Tasks', 'check'],
@@ -32,6 +40,19 @@ const sections = [
     ['/traffic', 'Traffic', 'traffic'],
   ]],
   ['Account', [['/settings', 'Settings', 'settings']]],
+];
+const ACCOUNT_SECTIONS = [
+  ['Books', [
+    ['/accounts', 'Overview', 'home'],
+    ['/accounts/sales', 'Sales', 'cart'],
+    ['/accounts/inventory', 'Inventory', 'products'],
+    ['/accounts/expenses', 'Expenses', 'receipt'],
+  ]],
+  ['Money', [
+    ['/accounts/bank', 'Bank & settlements', 'bank'],
+    ['/accounts/pnl', 'Profit & loss', 'traffic'],
+    ['/accounts/investment', 'Investment', 'rupee'],
+  ]],
 ];
 const Brand = () => (
   <div className="brand">
@@ -84,6 +105,7 @@ export default function App() {
       return !c;
     });
   const { pathname } = useLocation();
+  const inAccounts = pathname.startsWith('/accounts');
   const refresh = () => api('/setup/status').then(setStatus).catch((e) => setStatus({ error: e.message }));
 
   // The server checks Flipkart every minute and saves only what changed. This just follows along: it shows when the
@@ -131,41 +153,43 @@ export default function App() {
   if (!status.configured) return <Setup onDone={refresh} />;
 
   return (
-    <div className={'shell' + (collapsed ? ' collapsed' : '')}>
-      <header className="topbar">
+    <div className="app">
+      <header className="navbar">
         <button className="menu-btn" aria-label="Open menu" onClick={() => setMenu(true)}><Icon name="menu" /></button>
-        <Brand />
-        <BellButton n={notif} className="bell-top" />
-        <button className="theme-top" aria-label="Toggle dark mode" onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
+        <Link to="/" className="brand-link"><Brand /></Link>
+        <nav className="modules" aria-label="Modules">
+          <Link to="/" className={'mod' + (inAccounts ? '' : ' on')}>Hub</Link>
+          <Link to="/accounts" className={'mod' + (inAccounts ? ' on' : '')}>Accounts</Link>
+        </nav>
+        <div className="nav-right">
+          <BellButton n={notif} className="nav-ico" />
+          <button className="nav-ico" aria-label="Toggle dark mode" title={theme === 'dark' ? 'Light mode' : 'Dark mode'} onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></button>
+        </div>
       </header>
+      <div className={'shell' + (collapsed ? ' collapsed' : '')}>
       <div className={'backdrop' + (menu ? ' show' : '')} onClick={() => setMenu(false)} />
       <aside className={menu ? 'open' : ''}>
         <div className="side-head">
-          <Brand />
+          <span className="side-title label">{inAccounts ? 'Accounts' : 'Hub'}</span>
           <button className="side-close" aria-label="Close menu" onClick={() => setMenu(false)}><Icon name="close" size={18} /></button>
           <button className="side-collapse" aria-label={collapsed ? 'Expand menu' : 'Collapse menu'} title={collapsed ? 'Expand menu' : 'Collapse menu'} onClick={toggleCollapsed}>
             <Icon name={collapsed ? 'chevR' : 'chevL'} size={18} />
           </button>
         </div>
         <nav>
-          {sections.map(([title, items]) => (
+          {(inAccounts ? ACCOUNT_SECTIONS : HUB_SECTIONS).map(([title, items]) => (
             <div key={title} style={{ display: 'contents' }}>
               <div className="nav-label">{title}</div>
               {items.map(([to, label, icon]) => (
-                <NavLink key={to} to={to} end={to === '/'} title={label}>
+                <NavLink key={to} to={to} end={to === '/' || to === '/accounts'} title={label}>
                   <span className="ico"><Icon name={icon} size={18} /></span><span className="label">{label}</span>{to === '/tasks' && taskCount.open > 0 && <span className={'nav-badge' + (taskCount.high ? ' hot' : '')}>{taskCount.open}</span>}
                 </NavLink>
               ))}
             </div>
           ))}
         </nav>
-        <BellButton n={notif} className="theme-btn" label />
         <button className="theme-btn gem-side" onClick={() => { setGem(true); setMenu(false); }} title="Ask Gemini">
           <span className="ico"><Icon name="sparkle" size={18} /></span><span className="label">Ask Gemini</span>
-        </button>
-        <button className="theme-btn" onClick={toggleTheme} title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>
-          <span className="ico"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} /></span>
-          <span className="label">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
         </button>
         <div className="sync">
           <SideArt />
@@ -189,11 +213,20 @@ export default function App() {
           <Route path="/settings" element={<Settings status={status} onChange={refresh} />} />
           <Route path="/advanced/reports" element={<Reports />} />
           <Route path="/advanced/explorer" element={<Explorer />} />
+          <Route path="/accounts" element={<AccOverview />} />
+          <Route path="/accounts/sales" element={<AccSales />} />
+          <Route path="/accounts/inventory" element={<AccInventory />} />
+          <Route path="/accounts/expenses" element={<AccExpenses />} />
+          <Route path="/accounts/bank" element={<AccBank />} />
+          <Route path="/accounts/pnl" element={<AccPnl />} />
+          <Route path="/accounts/investment" element={<AccInvestment />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>
+      </div>
       <button className="gem-fab" onClick={() => setGem(true)} aria-label="Ask Gemini" title="Ask Gemini"><Icon name="sparkle" size={22} /></button>
       <NotificationPanel n={notif} />
+      <ActionGate enabled />
       <GeminiPanel open={gem} onClose={() => setGem(false)} />
     </div>
   );
