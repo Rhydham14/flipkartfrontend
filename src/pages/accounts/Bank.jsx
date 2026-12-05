@@ -7,6 +7,7 @@ import { announce, dShort, money, today, useLoad } from './shared.jsx';
 const CAT = {
   sale: ['Sale', 'good'],
   settlement: ['Payment', 'good'],
+  stock_purchase: ['Stock purchase', 'soon'],
   return_debit: ['Return / refund', 'late'],
   cancel_debit: ['Cancellation', 'late'],
   expense: ['Expense', 'soon'],

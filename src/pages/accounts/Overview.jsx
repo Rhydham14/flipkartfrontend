@@ -56,7 +56,7 @@ export default function Overview() {
       <div className="grid stats">
         <Stat label="Bank balance" value={money(data.balance)} icon="bank" sub="Right now" />
         <Stat label="Sales" value={money(s.revenue)} icon="cart" sub={`${s.orders} sales recorded`} />
-        <Stat label={s.netProfit < 0 ? 'Loss' : 'Net profit'} value={money(s.netProfit)} icon="rupee" tone={s.netProfit < 0 ? 'bad' : ''} sub="After cost, fees, expenses, returns" />
+        <Stat label={s.netProfit < 0 ? 'Loss' : 'Net profit'} value={money(s.netProfit)} icon="rupee" tone={s.netProfit < 0 ? 'bad' : ''} sub="After cost, fees, expenses, returns, damage" />
         <Stat label="Expenses" value={money(s.expenses)} icon="receipt" />
         <Stat label="Stock value" value={money(data.stockValue)} icon="products" sub={data.lowStock ? `${data.lowStock} running low` : 'At cost price'} tone={data.lowStock ? 'warn' : ''} />
         <Stat label="Invested" value={money(data.investment.invested - data.investment.withdrawn)} icon="rupee" sub="Put in minus taken out" />

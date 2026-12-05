@@ -4,7 +4,7 @@ import Icon from '../../components/icons.jsx';
 import { Empty, ErrorBox, Stat, useAction } from '../../components/ui.jsx';
 import { RangeSelect, announce, dShort, money, rangeQuery, today, useLoad } from './shared.jsx';
 
-const CATEGORIES = ['Packaging', 'Shipping', 'Advertising', 'Product purchase', 'Salary', 'Rent', 'Software', 'Other'];
+const CATEGORIES = ['Packaging', 'Shipping', 'Advertising', 'Salary', 'Rent', 'Software', 'Other'];
 
 export default function Expenses() {
   const [days, setDays] = useState('30');
@@ -28,7 +28,7 @@ export default function Expenses() {
   return (
     <>
       <div className="row between">
-        <div><h2>Expenses</h2><div className="muted">What it costs to run the business. Paid-from-bank expenses also come off your bank balance.</div></div>
+        <div><h2>Expenses</h2><div className="muted">Operating business expenses. Paid-from-bank expenses also debit your bank balance. Record stock purchases in Inventory so product costs aren't counted twice.</div></div>
         <RangeSelect value={days} onChange={setDays} />
       </div>
       <form className="card" onSubmit={submit}>

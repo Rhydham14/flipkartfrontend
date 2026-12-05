@@ -31,6 +31,7 @@ export default function ProfitLoss() {
             <Line label="Fees & charges" value={s.fees} sign="−" />
             <Line label="Expenses" value={s.expenses} sign="−" />
             <Line label="Returns & refunds" value={s.returnsAndPenalties} sign="−" note="Refunds and deductions recorded on returns" />
+            <Line label="Damaged / lost stock" value={s.stockLoss || 0} sign="−" note="Purchase cost of units marked damaged or lost" />
             <Line label={s.netProfit < 0 ? 'Net loss' : 'Net profit'} value={s.netProfit} strong />
           </tbody>
         </table>
@@ -51,10 +52,10 @@ export default function ProfitLoss() {
               </ResponsiveContainer>
             </div>
             <table>
-              <thead><tr><th>Month</th><th>Sales</th><th>Cost</th><th>Fees</th><th>Expenses</th><th>Returns</th><th>Net</th></tr></thead>
+              <thead><tr><th>Month</th><th>Sales</th><th>Cost</th><th>Fees</th><th>Expenses</th><th>Returns</th><th>Damage</th><th>Net</th></tr></thead>
               <tbody>
                 {data.series.map((m) => (
-                  <tr key={m.month}><td>{m.month}</td><td>{money(m.revenue)}</td><td>{money(m.cogs)}</td><td>{money(m.fees)}</td><td>{money(m.expenses)}</td><td>{money(m.returnsAndPenalties)}</td><td className={m.netProfit < 0 ? 'bad-t' : 'green-t'}>{money(m.netProfit)}</td></tr>
+                  <tr key={m.month}><td>{m.month}</td><td>{money(m.revenue)}</td><td>{money(m.cogs)}</td><td>{money(m.fees)}</td><td>{money(m.expenses)}</td><td>{money(m.returnsAndPenalties)}</td><td>{money(m.stockLoss || 0)}</td><td className={m.netProfit < 0 ? 'bad-t' : 'green-t'}>{money(m.netProfit)}</td></tr>
                 ))}
               </tbody>
             </table>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../../api';
 import Icon from '../../components/icons.jsx';
 import { Empty, ErrorBox, Stat, useAction } from '../../components/ui.jsx';
-import { Modal, announce, dShort, money, useLoad } from './shared.jsx';
+import { Modal, announce, dShort, money, today, useLoad } from './shared.jsx';
 
 const MOVE = { opening: 'Opening stock', sale: 'Sold', return: 'Returned', cancel_restock: 'Cancelled, back in stock', purchase: 'Bought', adjust: 'Adjusted', damage: 'Damaged / lost' };
 const round = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -15,7 +15,11 @@ function EditProduct({ item, onClose }) {
     reorderLevel: String(item.reorderLevel ?? 0),
   });
   const [stockMode, setStockMode] = useState('');
+  const [moveDate, setMoveDate] = useState(today());
   const [qty, setQty] = useState('');
+  const [amount, setAmount] = useState('');
+  const [amountEdited, setAmountEdited] = useState(false);
+  const [paidFromBank, setPaidFromBank] = useState(true);
   const [note, setNote] = useState('');
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -23,6 +27,8 @@ function EditProduct({ item, onClose }) {
   const cost = Number(f.costPrice || 0);
   const settlement = Number(f.bankSettlement || 0);
   const unitProfit = round(settlement - cost);
+  const autoPurchaseAmt = round((Number(qty) || 0) * cost);
+  const purchaseAmt = amountEdited ? Number(amount || 0) : autoPurchaseAmt;
 
   const save = (e) => {
     e.preventDefault();
@@ -43,7 +49,13 @@ function EditProduct({ item, onClose }) {
         const type = stockMode.startsWith('adjust_') ? 'adjust' : stockMode;
         await api(`/accounts/inventory/${encodeURIComponent(item.sku)}/adjust`, {
           method: 'POST',
-          body: { qty: sign * n, type, note },
+          body: {
+            qty: sign * n,
+            type,
+            date: moveDate,
+            note,
+            ...(type === 'purchase' ? { amount: purchaseAmt, paidFromBank } : {}),
+          },
         });
       }
       announce();
@@ -52,7 +64,7 @@ function EditProduct({ item, onClose }) {
   };
 
   return (
-    <Modal title={`Edit product`} onClose={onClose}>
+    <Modal title="Edit product" onClose={onClose}>
       <form onSubmit={save}>
         <div className="muted small mono" style={{ marginBottom: 10 }}>SKU: {item.sku}</div>
         <label>Name</label>
@@ -79,7 +91,15 @@ function EditProduct({ item, onClose }) {
             <b>Stock adjustment</b>
             <span className="muted small">In stock now: <b>{item.stock}</b></span>
           </div>
-          <select value={stockMode} onChange={(e) => setStockMode(e.target.value)} style={{ width: '100%' }}>
+          <select
+            value={stockMode}
+            onChange={(e) => {
+              setStockMode(e.target.value);
+              setAmountEdited(false);
+              setAmount('');
+            }}
+            style={{ width: '100%' }}
+          >
             <option value="">No stock change</option>
             <option value="purchase">Bought more (add)</option>
             <option value="return">Customer return (add back)</option>
@@ -89,8 +109,33 @@ function EditProduct({ item, onClose }) {
           </select>
           {stockMode && (
             <>
-              <label>Units</label>
-              <input type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+              <div className="row inline" style={{ marginTop: 8 }}>
+                <div style={{ flex: 1 }}>
+                  <label>Date</label>
+                  <input type="date" value={moveDate} onChange={(e) => setMoveDate(e.target.value)} required />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label>Units</label>
+                  <input type="number" min="1" step="1" value={qty} onChange={(e) => setQty(e.target.value)} required />
+                </div>
+              </div>
+              {stockMode === 'purchase' && (
+                <>
+                  <label>Total purchase cost (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={amountEdited ? amount : String(autoPurchaseAmt || '')}
+                    placeholder={String(autoPurchaseAmt || 0)}
+                    onChange={(e) => { setAmountEdited(true); setAmount(e.target.value); }}
+                  />
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+                    <input type="checkbox" checked={paidFromBank} onChange={(e) => setPaidFromBank(e.target.checked)} />
+                    Deduct {money(purchaseAmt)} from Bank balance (not counted as expense until sold)
+                  </label>
+                </>
+              )}
               <label>Note (optional)</label>
               <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Restock batch, damaged unit" />
             </>
@@ -110,15 +155,39 @@ function EditProduct({ item, onClose }) {
 
 function History({ item, onClose }) {
   const { data } = useLoad(`/accounts/inventory/${encodeURIComponent(item.sku)}/moves`);
+  const del = useAction();
+
+  const undo = (m) => confirm('Undo this stock entry? Stock and any linked bank purchase payment will be reversed.') && del.run(async () => {
+    await api(`/accounts/inventory/${encodeURIComponent(item.sku)}/moves/${m._id}`, { method: 'DELETE' });
+    announce();
+  });
+
   return (
     <Modal title={`History: ${item.title}`} onClose={onClose} wide>
+      <ErrorBox error={del.error} />
       {!data ? <div className="muted">Loading…</div> : data.length === 0 ? <div className="muted">No stock changes yet.</div> : (
         <table>
-          <thead><tr><th>Date</th><th>What</th><th>Units</th><th>Note</th></tr></thead>
+          <thead><tr><th>Date</th><th>What</th><th>Units</th><th>Unit cost</th><th>Note</th><th></th></tr></thead>
           <tbody>
-            {data.map((m) => (
-              <tr key={m._id}><td>{dShort(m.at)}</td><td>{MOVE[m.type] || m.type}</td><td className={m.qty < 0 ? 'bad-t' : 'green-t'}>{m.qty > 0 ? '+' : ''}{m.qty}</td><td className="muted">{m.note}</td></tr>
-            ))}
+            {data.map((m) => {
+              const canUndo = String(m.ref || '').startsWith('manual:');
+              return (
+                <tr key={m._id}>
+                  <td>{dShort(m.at)}</td>
+                  <td>{MOVE[m.type] || m.type}</td>
+                  <td className={m.qty < 0 ? 'bad-t' : 'green-t'}>{m.qty > 0 ? '+' : ''}{m.qty}</td>
+                  <td>{money(m.unitCost)}</td>
+                  <td className="muted">{m.note}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    {canUndo && (
+                      <button type="button" className="icon-btn danger-soft" title="Undo entry" aria-label="Undo entry" disabled={del.busy} onClick={() => undo(m)}>
+                        <Icon name="trash" size={15} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -128,11 +197,14 @@ function History({ item, onClose }) {
 
 function AddProduct({ onClose }) {
   const [f, setF] = useState({ sku: '', title: '', stock: '', costPrice: '', bankSettlement: '', reorderLevel: '' });
+  const [paidFromBank, setPaidFromBank] = useState(false);
   const { busy, error, run } = useAction();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const cost = Number(f.costPrice || 0);
+  const stockNum = Math.floor(Number(f.stock || 0));
   const settlement = Number(f.bankSettlement || 0);
   const unitProfit = round(settlement - cost);
+  const openingTotal = round(Math.max(0, stockNum) * Math.max(0, cost));
   const hasPrices = f.costPrice !== '' || f.bankSettlement !== '';
 
   const save = (e) => {
@@ -146,6 +218,7 @@ function AddProduct({ onClose }) {
           costPrice: Number(f.costPrice || 0),
           bankSettlement: Number(f.bankSettlement || 0),
           reorderLevel: Number(f.reorderLevel || 0),
+          paidFromBank: openingTotal > 0 && paidFromBank,
         },
       });
       announce();
@@ -173,6 +246,12 @@ function AddProduct({ onClose }) {
             Profit per unit (Bank settlement − Purchase cost):{' '}
             <b className={unitProfit < 0 ? 'bad-t' : 'green-t'}>{money(unitProfit)}</b>
           </div>
+        )}
+        {openingTotal > 0 && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, marginBottom: 8 }}>
+            <input type="checkbox" checked={paidFromBank} onChange={(e) => setPaidFromBank(e.target.checked)} />
+            Deduct opening stock purchase ({money(openingTotal)}) from Bank balance
+          </label>
         )}
         <label>Warn me when stock is at or below</label><input type="number" min="0" value={f.reorderLevel} onChange={set('reorderLevel')} />
         <ErrorBox error={error} />
