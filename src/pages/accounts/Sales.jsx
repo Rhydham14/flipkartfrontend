@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import Icon from '../../components/icons.jsx';
 import { Empty, ErrorBox, Stat, useAction } from '../../components/ui.jsx';
@@ -197,71 +198,382 @@ function ReturnDialog({ sale, onClose }) {
   );
 }
 
+function MapUnmappedComboDialog({ item, inventory, combos = [], onClose, onSaved }) {
+  const [lines, setLines] = useState([{ ogSku: '', qty: '1' }]);
+  const [note, setNote] = useState('');
+  const [saveCombo, setSaveCombo] = useState(false);
+  const [comboName, setComboName] = useState('');
+  const { busy, error, run } = useAction();
+
+  const updateLine = (idx, patch) => setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, ...patch } : l)));
+  const addLine = () => setLines((ls) => [...ls, { ogSku: '', qty: '1' }]);
+  const removeLine = (idx) => setLines((ls) => ls.filter((_, i) => i !== idx));
+
+  const applyCombo = (c) => {
+    setLines((c.items || []).map((x) => ({ ogSku: x.ogSku, qty: String(x.qty || 1) })));
+    if (!note && (c.note || c.name)) setNote(c.note || c.name);
+  };
+
+  const save = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const res = await api('/accounts/sku-mappings', {
+        method: 'POST',
+        body: {
+          flipkartSku: item.flipkartSku,
+          items: lines.map((l) => ({ ogSku: l.ogSku, qty: Math.max(1, Math.trunc(Number(l.qty) || 1)) })),
+          note,
+          ...(saveCombo && comboName.trim() ? { saveComboName: comboName.trim() } : {}),
+        },
+      });
+      announce();
+      onSaved(res);
+      onClose();
+    });
+  };
+
+  return (
+    <Modal title={`Map "${item.flipkartSku}" to OG SKU(s)`} onClose={onClose} wide>
+      <form onSubmit={save}>
+        <div className="infobox" style={{ marginBottom: 10 }}>
+          {item.orderCount} delivered order(s) ({item.units} unit(s)) waiting. Pick a saved combo or add 1 or more OG SKUs.
+        </div>
+        {combos.length > 0 && (
+          <div style={{ marginBottom: 10 }}>
+            <label>Use saved combo (1-click fill)</label>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 0 }}>
+              {combos.map((c) => (
+                <button key={c._id} type="button" className="mini" onClick={() => applyCombo(c)} title={c.summary}>
+                  {c.name} ({c.totalUnits} units)
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {lines.map((l, idx) => (
+          <div className="row inline" key={idx} style={{ marginBottom: 8 }}>
+            <select value={l.ogSku} onChange={(e) => updateLine(idx, { ogSku: e.target.value })} style={{ flex: 2 }} required>
+              <option value="">Select OG SKU…</option>
+              {inventory.map((i) => (
+                <option key={i.sku} value={i.sku}>{i.title} ({i.sku}) · {i.stock} left</option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={l.qty}
+              onChange={(e) => updateLine(idx, { qty: e.target.value })}
+              style={{ width: 90 }}
+              title="Units per order"
+              required
+            />
+            {lines.length > 1 && (
+              <button type="button" className="icon-btn danger-soft" title="Remove item" aria-label="Remove item" onClick={() => removeLine(idx)}>
+                <Icon name="trash" size={15} />
+              </button>
+            )}
+          </div>
+        ))}
+        <button type="button" className="mini" onClick={addLine} style={{ marginBottom: 10 }}>
+          <Icon name="plus" size={14} />Add another OG product (combo)
+        </button>
+        <label>Note (optional)</label>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Combo pack" />
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <input
+            type="checkbox"
+            checked={saveCombo}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setSaveCombo(checked);
+              if (checked && !comboName) setComboName(note || '');
+            }}
+          />
+          Save this combo preset for future SKUs
+        </label>
+        {saveCombo && (
+          <input
+            value={comboName}
+            onChange={(e) => setComboName(e.target.value)}
+            placeholder="Combo name (e.g. Chakada Pack of 3)"
+            required={saveCombo}
+            style={{ marginTop: 6 }}
+          />
+        )}
+        <ErrorBox error={error} />
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="primary" disabled={busy || !inventory.length}>{busy ? 'Saving…' : 'Save & move to Sales'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 export default function Sales() {
+  const [sp, setSp] = useSearchParams();
+  const tab = sp.get('tab') === 'unmapped' ? 'unmapped' : 'sales';
+  const setTab = (next) => setSp(next === 'unmapped' ? { tab: 'unmapped' } : {});
+
   const [days, setDays] = useState('30');
   const { data, error } = useLoad(`/accounts/sales?${rangeQuery(days)}`);
-  const [dlg, setDlg] = useState(null); // { kind: 'add' | 'return', sale }
+  const unmappedLoad = useLoad('/accounts/sales/unmapped');
+  const [dlg, setDlg] = useState(null); // { kind: 'add' | 'return' | 'combo', sale | item }
+  const [pickOg, setPickOg] = useState({});
+  const [pickQty, setPickQty] = useState({});
+  const [notice, setNotice] = useState('');
   const del = useAction();
+  const syncAct = useAction();
 
   const remove = (s) => confirm(`Delete sale "${s.orderId || s.shipmentId}"? Its stock and bank entries will be reversed.`) && del.run(async () => {
     await api(`/accounts/sales/${s._id}`, { method: 'DELETE' });
     announce();
   });
 
+  const syncNow = () => syncAct.run(async () => {
+    const r = await api('/accounts/sales/sync', { method: 'POST' });
+    announce();
+    setNotice(
+      r.skipped
+        ? 'Start Accounts in Overview first before syncing Flipkart orders.'
+        : `Synced: ${r.salesCreated || 0} delivered sale(s) added, ${r.returnsProcessed || 0} return(s) processed.`
+    );
+  });
+
+  const saveUnmappedSku = (flipkartSku) => {
+    const val = pickOg[flipkartSku];
+    if (!val) return;
+    syncAct.run(async () => {
+      let body;
+      let label;
+      if (val.startsWith('combo:')) {
+        const c = (unmapped.combos || []).find((x) => x._id === val.slice(6));
+        if (!c) return;
+        body = {
+          flipkartSku,
+          items: (c.items || []).map((x) => ({ ogSku: x.ogSku, qty: x.qty })),
+          note: c.note || c.name,
+        };
+        label = c.name;
+      } else {
+        const qty = Math.max(1, Math.trunc(Number(pickQty[flipkartSku] || 1)));
+        body = { flipkartSku, items: [{ ogSku: val, qty }] };
+        label = `${val} (×${qty})`;
+      }
+      const r = await api('/accounts/sku-mappings', { method: 'POST', body });
+      announce();
+      const created = r.syncResult?.salesCreated || 0;
+      setNotice(`Mapped "${flipkartSku}" → ${label} and moved ${created} order(s) to Sales.`);
+    });
+  };
+
   if (error) return <ErrorBox error={error} />;
   if (!data) return <div className="muted">Loading…</div>;
   const t = data.totals;
+  const unmapped = unmappedLoad.data || { orders: [], unmappedSkus: [], inventory: [], combos: [] };
+  const unmappedCount = unmappedLoad.data ? unmapped.orders.length : (data.unmappedCount || 0);
+
   return (
     <>
       <div className="row between">
-        <div><h2>Sales</h2><div className="muted">Record your sales and returns manually, with stock cost and profit.</div></div>
+        <div><h2>Sales</h2><div className="muted">Automated Flipkart delivered sales & returns (by delivered date) plus manual sales.</div></div>
         <div className="row">
           <RangeSelect value={days} onChange={setDays} />
+          <button onClick={syncNow} disabled={syncAct.busy}><Icon name="refresh" size={16} />{syncAct.busy ? 'Syncing…' : 'Sync Flipkart'}</button>
           <button className="primary" onClick={() => setDlg({ kind: 'add' })}><Icon name="plus" size={16} />Record sale</button>
         </div>
       </div>
-      <ErrorBox error={del.error} />
-      <div className="grid stats">
-        <Stat label="Sales count" value={t.orders} icon="orders" />
-        <Stat label="Sales" value={money(t.revenue)} icon="cart" />
-        <Stat label="Cost of goods" value={money(t.cost)} icon="products" />
-        <Stat label="Fees & charges" value={money(t.fees)} icon="receipt" />
-        <Stat label="Profit" value={money(t.profit)} icon="rupee" tone={t.profit < 0 ? 'bad' : ''} sub="Before expenses" />
+
+      <div className="row tabs">
+        <button className={tab === 'sales' ? 'primary' : ''} onClick={() => setTab('sales')}>Sales</button>
+        <button className={tab === 'unmapped' ? 'primary' : ''} onClick={() => setTab('unmapped')}>
+          Unmapped{unmappedCount > 0 ? ` (${unmappedCount})` : ''}
+        </button>
       </div>
-      <div className="card">
-        {data.rows.length === 0 ? <Empty>No sales in this period. Press "Record sale" to add one.</Empty> : (
-          <table>
-            <thead><tr><th>Date</th><th>Ref</th><th>Items</th><th>Amount</th><th>Cost</th><th>Fees</th><th>Profit</th><th></th></tr></thead>
-            <tbody>
-              {data.rows.map((s) => (
-                <tr key={s._id || s.shipmentId} style={s.voided ? { opacity: 0.6 } : undefined}>
-                  <td>{dShort(s.shippedAt)}</td>
-                  <td className="mono">{s.orderId}</td>
-                  <td>{(s.items || []).map((i) => `${i.title || i.sku} ×${i.quantity}`).join(', ')}</td>
-                  <td>{money(s.amount)}</td>
-                  <td>{money(s.cost)}</td>
-                  <td>{money(s.fee)}</td>
-                  <td className={s.profit < 0 ? 'bad-t' : 'green-t'}>{s.voided ? <span className="tag late">Returned</span> : money(s.profit)}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    <div className="actions-cell">
-                      {!s.voided && (
-                        <button type="button" className="icon-btn warn-soft" title="Record return" aria-label="Record return" onClick={() => setDlg({ kind: 'return', sale: s })}>
-                          <Icon name="returns" size={16} />
-                        </button>
-                      )}
-                      <button type="button" className="icon-btn danger-soft" title="Delete sale" aria-label="Delete sale" disabled={del.busy} onClick={() => remove(s)}>
-                        <Icon name="trash" size={16} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+
+      {notice && <div className="okbox">{notice}</div>}
+      <ErrorBox error={del.error || syncAct.error || unmappedLoad.error} />
+
+      {tab === 'sales' ? (
+        <>
+          <div className="grid stats">
+            <Stat label="Sales count" value={t.orders} icon="orders" sub={`${t.units ?? 0} OG unit(s)`} />
+            <Stat label="Sales" value={money(t.revenue)} icon="cart" />
+            <Stat label="Cost of goods" value={money(t.cost)} icon="products" />
+            <Stat label="Fees & charges" value={money(t.fees)} icon="receipt" />
+            <Stat label="Profit" value={money(t.profit)} icon="rupee" tone={t.profit < 0 ? 'bad' : ''} sub="Before expenses" />
+          </div>
+          <div className="card">
+            {data.rows.length === 0 ? <Empty>No sales in this period. Press "Sync Flipkart" or "Record sale" to add one.</Empty> : (
+              <table>
+                <thead><tr><th>Date</th><th>Order ID</th><th>Items (OG SKU)</th><th>Amount</th><th>Cost</th><th>Fees</th><th>Profit</th><th></th></tr></thead>
+                <tbody>
+                  {data.rows.map((s) => (
+                    <tr key={s._id || s.shipmentId} style={s.voided ? { opacity: 0.6 } : undefined}>
+                      <td>{dShort(s.shippedAt)}</td>
+                      <td className="mono">
+                        <div>{s.orderId}</div>
+                        <span className="muted small">{s.source === 'auto_flipkart' ? 'Flipkart' : 'Manual'}</span>
+                      </td>
+                      <td>
+                        {(s.items || []).map((i, idx) => (
+                          <div key={idx}>
+                            {i.title || i.sku} ×{i.quantity}
+                            {i.flipkartSku && (i.flipkartSku !== i.sku || (i.comboQty && i.comboQty > 1)) && (
+                              <span className="muted small mono">
+                                {' '}(FK: {i.flipkartSku}{i.comboQty > 1 ? ` · ${i.orderQty || 1}×${i.comboQty}` : ''})
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </td>
+                      <td>{money(s.amount)}</td>
+                      <td>{money(s.cost)}</td>
+                      <td>{money(s.fee)}</td>
+                      <td className={s.profit < 0 ? 'bad-t' : 'green-t'}>{s.voided ? <span className="tag late">Returned</span> : money(s.profit)}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        <div className="actions-cell">
+                          {!s.voided && (
+                            <button type="button" className="icon-btn warn-soft" title="Record return" aria-label="Record return" onClick={() => setDlg({ kind: 'return', sale: s })}>
+                              <Icon name="returns" size={16} />
+                            </button>
+                          )}
+                          <button type="button" className="icon-btn danger-soft" title="Delete sale" aria-label="Delete sale" disabled={del.busy} onClick={() => remove(s)}>
+                            <Icon name="trash" size={16} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="card">
+            <div className="row between" style={{ marginBottom: 8 }}>
+              <div>
+                <h3 style={{ margin: 0 }}>Unmapped Flipkart SKUs</h3>
+                <div className="muted small">Select the OG SKU for each unmapped Flipkart SKU. Saving adds the mapping to Product SKU and moves these delivered orders into Sales.</div>
+              </div>
+              <Link to="/accounts/product-sku" className="btn mini">Open Product SKU</Link>
+            </div>
+            {unmapped.unmappedSkus.length === 0 ? (
+              <Empty>No unmapped delivered orders. All delivered Flipkart SKUs are mapped to OG SKUs.</Empty>
+            ) : (
+              <table>
+                <thead><tr><th>Flipkart SKU</th><th>Product</th><th>Waiting orders</th><th>Select Saved Combo or OG SKU</th><th></th></tr></thead>
+                <tbody>
+                  {unmapped.unmappedSkus.map((u) => {
+                    const picked = pickOg[u.flipkartSku] || '';
+                    const isComboPick = picked.startsWith('combo:');
+                    return (
+                      <tr key={u.flipkartSku}>
+                        <td className="mono"><b>{u.flipkartSku}</b></td>
+                        <td>{u.title || '—'}</td>
+                        <td>
+                          <div>{u.orderCount} order(s) · {u.units} unit(s)</div>
+                          {u.sampleOrderIds?.length > 0 && (
+                            <div className="muted small mono">{u.sampleOrderIds.join(', ')}</div>
+                          )}
+                        </td>
+                        <td>
+                          <div className="row inline" style={{ margin: 0 }}>
+                            <select
+                              value={picked}
+                              onChange={(e) => setPickOg({ ...pickOg, [u.flipkartSku]: e.target.value })}
+                              style={{ flex: 1 }}
+                            >
+                              <option value="">Select combo or OG SKU…</option>
+                              {(unmapped.combos || []).length > 0 && (
+                                <optgroup label="Saved combos">
+                                  {(unmapped.combos || []).map((c) => (
+                                    <option key={c._id} value={`combo:${c._id}`}>{c.name} ({c.summary})</option>
+                                  ))}
+                                </optgroup>
+                              )}
+                              <optgroup label="Single OG SKU">
+                                {(unmapped.inventory || []).map((i) => (
+                                  <option key={i.sku} value={i.sku}>{i.title} ({i.sku})</option>
+                                ))}
+                              </optgroup>
+                            </select>
+                            {!isComboPick && (
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={pickQty[u.flipkartSku] ?? '1'}
+                                onChange={(e) => setPickQty({ ...pickQty, [u.flipkartSku]: e.target.value })}
+                                style={{ width: 68 }}
+                                title="Units per order"
+                              />
+                            )}
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="actions-cell">
+                            <button
+                              type="button"
+                              className="mini"
+                              onClick={() => setDlg({ kind: 'combo', item: u })}
+                            >
+                              + Combo
+                            </button>
+                            <button
+                              className="primary mini"
+                              disabled={syncAct.busy || !picked}
+                              onClick={() => saveUnmappedSku(u.flipkartSku)}
+                            >
+                              Save & move to Sales
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
+
+          {unmapped.orders.length > 0 && (
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Delivered orders waiting for mapping ({unmapped.orders.length})</h3>
+              <table>
+                <thead><tr><th>Delivered date</th><th>Order ID</th><th>Items (Flipkart SKU)</th><th>Missing SKU(s)</th></tr></thead>
+                <tbody>
+                  {unmapped.orders.map((o) => (
+                    <tr key={o.shipmentId}>
+                      <td>{dShort(o.deliveredAt)}</td>
+                      <td className="mono">{o.orderId}</td>
+                      <td>{(o.items || []).map((i) => `${i.title || i.flipkartSku} (${i.flipkartSku}) ×${i.quantity}`).join(', ')}</td>
+                      <td className="mono"><span className="tag warn">{(o.missingSkus || []).join(', ')}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
       {dlg?.kind === 'add' && <AddSaleDialog onClose={() => setDlg(null)} />}
       {dlg?.kind === 'return' && <ReturnDialog sale={dlg.sale} onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'combo' && (
+        <MapUnmappedComboDialog
+          item={dlg.item}
+          inventory={unmapped.inventory || []}
+          combos={unmapped.combos || []}
+          onClose={() => setDlg(null)}
+          onSaved={(r) => {
+            const created = r?.syncResult?.salesCreated || 0;
+            const comboMsg = r?.savedCombo ? ` Saved combo "${r.savedCombo.name}".` : '';
+            setNotice(`Mapped "${dlg.item.flipkartSku}" and moved ${created} order(s) to Sales.${comboMsg}`);
+          }}
+        />
+      )}
     </>
   );
 }

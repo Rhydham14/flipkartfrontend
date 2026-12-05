@@ -25,6 +25,7 @@ import AccExpenses from './pages/accounts/Expenses.jsx';
 import AccBank from './pages/accounts/Bank.jsx';
 import AccPnl from './pages/accounts/ProfitLoss.jsx';
 import AccInvestment from './pages/accounts/Investment.jsx';
+import AccProductSku from './pages/accounts/ProductSku.jsx';
 
 const HUB_SECTIONS = [
   ['Sell', [
@@ -45,6 +46,7 @@ const ACCOUNT_SECTIONS = [
     ['/accounts', 'Overview', 'home'],
     ['/accounts/sales', 'Sales', 'cart'],
     ['/accounts/inventory', 'Inventory', 'products'],
+    ['/accounts/product-sku', 'Product SKU', 'link'],
     ['/accounts/expenses', 'Expenses', 'receipt'],
   ]],
   ['Money', [
@@ -221,6 +223,7 @@ export default function App() {
           <Route path="/accounts/bank" element={<AccBank />} />
           <Route path="/accounts/pnl" element={<AccPnl />} />
           <Route path="/accounts/investment" element={<AccInvestment />} />
+          <Route path="/accounts/product-sku" element={<AccProductSku />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

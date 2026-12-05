@@ -90,13 +90,13 @@ export default function Overview() {
           <div className="muted small">No sales recorded yet.</div>
         ) : (
           <table>
-            <thead><tr><th>Date</th><th>Ref</th><th>Items</th><th>Amount</th><th>Status</th></tr></thead>
+            <thead><tr><th>Date</th><th>Ref</th><th>OG Products</th><th>Amount</th><th>Status</th></tr></thead>
             <tbody>
               {recent.map((r) => (
                 <tr key={r._id}>
                   <td>{dShort(r.shippedAt)}</td>
                   <td className="mono">{r.orderId}</td>
-                  <td>{r.itemsCount}</td>
+                  <td>{r.itemsSummary || `${r.itemsCount} unit(s)`}</td>
                   <td>{money(r.amount)}</td>
                   <td>{r.voided ? <span className="tag late">Returned</span> : <span className="tag good">Completed</span>}</td>
                 </tr>
