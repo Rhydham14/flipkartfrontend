@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../../api';
 import Icon from '../../components/icons.jsx';
@@ -44,10 +44,16 @@ function AddSaleDialog({ onClose }) {
     return a + (p?.costPrice || 0) * (Number(l.quantity) || 0);
   }, 0);
   const feeNum = Number(fee || 0);
+  const profit = Math.round((totalAmount - totalCost - feeNum) * 100) / 100;
 
   const save = (e) => {
     e.preventDefault();
     run(async () => {
+      for (const l of lines) {
+        if (l.price === '' || Number(l.price) < 0 || !Number.isFinite(Number(l.price))) {
+          throw new Error('Bank settlement (₹) is mandatory for every product.');
+        }
+      }
       await api('/accounts/sales', {
         method: 'POST',
         body: {
@@ -60,7 +66,7 @@ function AddSaleDialog({ onClose }) {
             sku: l.sku,
             title: l.title,
             quantity: Number(l.quantity || 1),
-            price: Number(l.price || 0),
+            price: Number(l.price),
           })),
         },
       });
@@ -83,7 +89,10 @@ function AddSaleDialog({ onClose }) {
           </div>
         </div>
 
-        <label style={{ marginTop: 8 }}>Products sold</label>
+        <label style={{ marginTop: 8 }}>Products sold &amp; Bank settlement (₹) *</label>
+        <div className="muted small" style={{ marginBottom: 6 }}>
+          Pre-filled if a default settlement is saved; enter the actual bank settlement if different.
+        </div>
         {lines.map((l, idx) => (
           <div className="row inline" key={idx} style={{ marginBottom: 8 }}>
             <select value={l.sku} onChange={(e) => pickProduct(idx, e.target.value)} style={{ flex: 2 }}>
@@ -96,7 +105,7 @@ function AddSaleDialog({ onClose }) {
               <input placeholder="Item name" value={l.title} onChange={(e) => updateLine(idx, { title: e.target.value })} style={{ flex: 1.5 }} required />
             )}
             <input type="number" min="1" step="1" placeholder="Qty" value={l.quantity} onChange={(e) => changeQty(idx, e.target.value)} style={{ width: 80 }} required />
-            <input type="number" min="0" step="0.01" placeholder="Settlement ₹" value={l.price} onChange={(e) => updateLine(idx, { price: e.target.value })} style={{ width: 130 }} required />
+            <input type="number" min="0" step="0.01" placeholder="Bank settlement ₹ *" value={l.price} onChange={(e) => updateLine(idx, { price: e.target.value })} style={{ width: 160 }} required />
             {lines.length > 1 && (
               <button type="button" className="icon-btn danger-soft" title="Remove item" aria-label="Remove item" onClick={() => removeLine(idx)}>
                 <Icon name="trash" size={15} />
@@ -119,16 +128,211 @@ function AddSaleDialog({ onClose }) {
 
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
           <input type="checkbox" checked={paidToBank} onChange={(e) => setPaidToBank(e.target.checked)} />
-          Add net amount ({money(Math.max(0, totalAmount - feeNum))}) to Bank balance
+          Add net settlement ({money(Math.max(0, totalAmount - feeNum))}) to Bank balance
         </label>
 
         <div className="infobox" style={{ marginTop: 10 }}>
-          Sale: <b>{money(totalAmount)}</b> · Cost: <b>{money(totalCost)}</b> · Est. profit: <b>{money(totalAmount - totalCost - feeNum)}</b>
+          Bank settlement: <b>{money(totalAmount)}</b> · Purchase cost: <b>{money(totalCost)}</b> · Profit:{' '}
+          <b className={profit < 0 ? 'bad-t' : 'green-t'}>{money(profit)}</b>
         </div>
 
         <ErrorBox error={error} />
         <div className="row" style={{ marginTop: 14 }}>
           <button className="primary" disabled={busy}>{busy ? 'Saving…' : 'Save sale'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function EditSettlementDialog({ sale, onClose, onSaved }) {
+  const [val, setVal] = useState(sale.amount !== undefined && sale.amount !== null ? String(sale.amount) : '');
+  const [saveDefault, setSaveDefault] = useState(false);
+  const { busy, error, run } = useAction();
+
+  const fkSkus = [...new Set((sale.items || []).map((i) => String(i.flipkartSku || '').split(',')[0].trim()).filter(Boolean))];
+  const canSaveDefault = sale.source === 'auto_flipkart' && fkSkus.length === 1 && !String(sale.items?.[0]?.flipkartSku || '').includes(',');
+
+  const num = val === '' ? NaN : Number(val);
+  const cost = sale.cost || 0;
+  const fee = sale.fee || 0;
+  const profit = Number.isFinite(num) ? Math.round((num - cost - fee) * 100) / 100 : 0;
+  const isSame = Number.isFinite(num) && Math.round(num * 100) === Math.round((sale.amount || 0) * 100);
+
+  const submit = (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (val === '' || !Number.isFinite(num) || num < 0) {
+        throw new Error('Bank settlement (₹) is mandatory.');
+      }
+      await api(`/accounts/sales/${sale._id}/settlement`, {
+        method: 'PATCH',
+        body: { bankSettlement: num, saveDefault },
+      });
+      announce();
+      onSaved?.(`Updated bank settlement for ${sale.orderId || sale.shipmentId} to ${money(num)}.`);
+      onClose();
+    });
+  };
+
+  return (
+    <Modal title={`Bank settlement: ${sale.orderId || sale.shipmentId}`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <div className="muted small" style={{ marginBottom: 10 }}>
+          {(sale.items || []).map((i) => `${i.title || i.sku} ×${i.quantity}`).join(', ')} · {dShort(sale.shippedAt)}
+        </div>
+        <div className="infobox" style={{ marginBottom: 10 }}>
+          Expected / current bank settlement: <b>{money(sale.amount)}</b> · Purchase cost: <b>{money(cost)}</b>
+          {fee > 0 ? <> · Fees: <b>{money(fee)}</b></> : null}
+        </div>
+        <label>Actual bank settlement (₹) *</label>
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          placeholder="Enter bank settlement ₹"
+          required
+          autoFocus
+        />
+        <div className="muted small" style={{ marginTop: 4 }}>
+          If same as {money(sale.amount)}, just confirm without changing. If Flipkart changed your settlement, enter the new amount — Bank balance and Profit adjust automatically.
+        </div>
+        {Number.isFinite(num) && (
+          <div className="infobox" style={{ marginTop: 10 }}>
+            Dynamic profit (Settlement − Purchase cost{fee > 0 ? ' − Fees' : ''}):{' '}
+            <b className={profit < 0 ? 'bad-t' : 'green-t'}>{money(profit)}</b>
+          </div>
+        )}
+        {canSaveDefault && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <input type="checkbox" checked={saveDefault} onChange={(e) => setSaveDefault(e.target.checked)} />
+            Also save as default settlement for future orders of <span className="mono">{fkSkus[0]}</span>
+          </label>
+        )}
+        <ErrorBox error={error} />
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="primary" disabled={busy}>
+            <Icon name="check" size={16} />
+            {busy ? 'Saving…' : isSame && sale.settlementStatus === 'pending' ? `Same — Confirm ${money(num)}` : 'Save bank settlement'}
+          </button>
+          <button type="button" onClick={onClose}>Cancel</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function PendingSettlementsDialog({ sales, onSaved }) {
+  const [vals, setVals] = useState(() =>
+    Object.fromEntries(sales.map((s) => [s._id, s.amount !== undefined && s.amount !== null ? String(s.amount) : '']))
+  );
+  const [saveDefault, setSaveDefault] = useState(false);
+  const { busy, error, run } = useAction();
+
+  useEffect(() => {
+    setVals((prev) => {
+      const next = { ...prev };
+      for (const s of sales) {
+        if (next[s._id] === undefined) {
+          next[s._id] = s.amount !== undefined && s.amount !== null ? String(s.amount) : '';
+        }
+      }
+      return next;
+    });
+  }, [sales]);
+
+  const confirmOne = (s) =>
+    run(async () => {
+      const raw = vals[s._id] ?? '';
+      const num = raw === '' ? NaN : Number(raw);
+      if (raw === '' || !Number.isFinite(num) || num < 0) {
+        throw new Error(`Enter a valid bank settlement for order ${s.orderId || s.shipmentId}.`);
+      }
+      await api(`/accounts/sales/${s._id}/settlement`, {
+        method: 'PATCH',
+        body: { bankSettlement: num, saveDefault },
+      });
+      announce();
+      onSaved?.(`Confirmed bank settlement (${money(num)}) for ${s.orderId || s.shipmentId}.`);
+    });
+
+  const confirmAll = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const items = sales.map((s) => {
+        const raw = vals[s._id];
+        const num = raw === '' ? NaN : Number(raw);
+        if (raw === '' || !Number.isFinite(num) || num < 0) {
+          throw new Error(`Enter a valid bank settlement for order ${s.orderId || s.shipmentId}.`);
+        }
+        return { id: s._id, bankSettlement: num };
+      });
+      await api('/accounts/sales/confirm-settlements', {
+        method: 'POST',
+        body: { items, saveDefault },
+      });
+      announce();
+      onSaved?.(`Confirmed bank settlement for ${items.length} sale(s).`);
+    });
+  };
+
+  return (
+    <Modal title={`Bank settlement required (${sales.length} sale${sales.length === 1 ? '' : 's'})`} wide>
+      <form onSubmit={confirmAll}>
+        <div className="infobox" style={{ marginBottom: 12 }}>
+          Verify the <b>Bank settlement (₹) *</b> for each newly delivered Flipkart sale. If it matches what is shown, no need to type — just click <b>Confirm</b> or <b>Confirm all</b>. If Flipkart settled a different amount, edit that row to adjust your Bank balance and Profit.
+        </div>
+        <div style={{ display: 'grid', gap: 10, maxHeight: '55vh', overflowY: 'auto' }}>
+          {sales.map((s) => {
+            const raw = vals[s._id] ?? '';
+            const num = raw === '' ? NaN : Number(raw);
+            const profit = Number.isFinite(num) ? Math.round((num - (s.cost || 0) - (s.fee || 0)) * 100) / 100 : 0;
+            return (
+              <div key={s._id} className="card" style={{ margin: 0, padding: 12 }}>
+                <div className="row between" style={{ marginBottom: 6 }}>
+                  <div>
+                    <b className="mono">{s.orderId}</b> <span className="muted small">· {dShort(s.shippedAt)}</span>
+                    <div className="muted small">
+                      {(s.items || []).map((i) => `${i.title || i.sku} ×${i.quantity}`).join(', ')}
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div className="muted small">Cost: <b>{money(s.cost)}</b></div>
+                    <div className={profit < 0 ? 'bad-t small' : 'green-t small'}>
+                      Profit: <b>{Number.isFinite(num) ? money(profit) : '—'}</b>
+                    </div>
+                  </div>
+                </div>
+                <label className="small">Bank settlement (₹) *</label>
+                <div className="row inline" style={{ marginBottom: 0 }}>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={raw}
+                    onChange={(e) => setVals((prev) => ({ ...prev, [s._id]: e.target.value }))}
+                    style={{ flex: 1 }}
+                    required
+                  />
+                  <button type="button" className="mini" disabled={busy} onClick={() => confirmOne(s)}>
+                    <Icon name="check" size={14} />Confirm
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <input type="checkbox" checked={saveDefault} onChange={(e) => setSaveDefault(e.target.checked)} />
+          Save updated settlement(s) as default for future orders of the same SKU
+        </label>
+        <ErrorBox error={error} />
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="primary" disabled={busy}>
+            <Icon name="check" size={16} />{busy ? 'Saving…' : `Confirm all (${sales.length})`}
+          </button>
         </div>
       </form>
     </Modal>
@@ -318,12 +522,14 @@ export default function Sales() {
   const [days, setDays] = useState('30');
   const { data, error } = useLoad(`/accounts/sales?${rangeQuery(days)}`);
   const unmappedLoad = useLoad('/accounts/sales/unmapped');
-  const [dlg, setDlg] = useState(null); // { kind: 'add' | 'return' | 'combo', sale | item }
+  const [dlg, setDlg] = useState(null); // { kind: 'add' | 'return' | 'combo' | 'settlement', sale | item }
   const [pickOg, setPickOg] = useState({});
   const [pickQty, setPickQty] = useState({});
   const [notice, setNotice] = useState('');
   const del = useAction();
   const syncAct = useAction();
+
+  const pendingList = data?.pendingSettlements || [];
 
   const remove = (s) => confirm(`Delete sale "${s.orderId || s.shipmentId}"? Its stock and bank entries will be reversed.`) && del.run(async () => {
     await api(`/accounts/sales/${s._id}`, { method: 'DELETE' });
@@ -392,21 +598,26 @@ export default function Sales() {
       </div>
 
       {notice && <div className="okbox">{notice}</div>}
+      {tab === 'sales' && pendingList.length > 0 && (
+        <div className="infobox" style={{ marginBottom: 12 }}>
+          <b>{pendingList.length}</b> delivered Flipkart sale{pendingList.length === 1 ? '' : 's'} waiting for bank settlement confirmation.
+        </div>
+      )}
       <ErrorBox error={del.error || syncAct.error || unmappedLoad.error} />
 
       {tab === 'sales' ? (
         <>
           <div className="grid stats">
             <Stat label="Sales count" value={t.orders} icon="orders" sub={`${t.units ?? 0} OG unit(s)`} />
-            <Stat label="Sales" value={money(t.revenue)} icon="cart" />
-            <Stat label="Cost of goods" value={money(t.cost)} icon="products" />
+            <Stat label="Bank settlements" value={money(t.revenue)} icon="cart" />
+            <Stat label="Purchase cost" value={money(t.cost)} icon="products" />
             <Stat label="Fees & charges" value={money(t.fees)} icon="receipt" />
-            <Stat label="Profit" value={money(t.profit)} icon="rupee" tone={t.profit < 0 ? 'bad' : ''} sub="Before expenses" />
+            <Stat label="Profit" value={money(t.profit)} icon="rupee" tone={t.profit < 0 ? 'bad' : ''} sub="Settlement − cost − fees" />
           </div>
           <div className="card">
             {data.rows.length === 0 ? <Empty>No sales in this period. Press "Sync Flipkart" or "Record sale" to add one.</Empty> : (
               <table>
-                <thead><tr><th>Date</th><th>Order ID</th><th>Items (OG SKU)</th><th>Amount</th><th>Cost</th><th>Fees</th><th>Profit</th><th></th></tr></thead>
+                <thead><tr><th>Date</th><th>Order ID</th><th>Items (OG SKU)</th><th>Bank settlement</th><th>Cost</th><th>Fees</th><th>Profit</th><th></th></tr></thead>
                 <tbody>
                   {data.rows.map((s) => (
                     <tr key={s._id || s.shipmentId} style={s.voided ? { opacity: 0.6 } : undefined}>
@@ -427,12 +638,37 @@ export default function Sales() {
                           </div>
                         ))}
                       </td>
-                      <td>{money(s.amount)}</td>
+                      <td>
+                        <div><b>{money(s.amount)}</b></div>
+                        <div className="row" style={{ gap: 6, marginTop: 2, marginBottom: 0 }}>
+                          {s.settlementStatus === 'pending' ? (
+                            <span className="tag soon">Pending</span>
+                          ) : s.settlementStatus === 'adjusted' ? (
+                            <span className="tag info">Adjusted</span>
+                          ) : (
+                            <span className="tag good">Confirmed</span>
+                          )}
+                          {!s.voided && (
+                            <button
+                              type="button"
+                              className="mini"
+                              onClick={() => setDlg({ kind: 'settlement', sale: s })}
+                            >
+                              {s.settlementStatus === 'pending' ? 'Confirm / Edit' : 'Edit'}
+                            </button>
+                          )}
+                        </div>
+                      </td>
                       <td>{money(s.cost)}</td>
                       <td>{money(s.fee)}</td>
                       <td className={s.profit < 0 ? 'bad-t' : 'green-t'}>{s.voided ? <span className="tag late">Returned</span> : money(s.profit)}</td>
                       <td style={{ textAlign: 'right' }}>
                         <div className="actions-cell">
+                          {!s.voided && (
+                            <button type="button" className="icon-btn ghost" title="Edit bank settlement" aria-label="Edit bank settlement" onClick={() => setDlg({ kind: 'settlement', sale: s })}>
+                              <Icon name="edit" size={16} />
+                            </button>
+                          )}
                           {!s.voided && (
                             <button type="button" className="icon-btn warn-soft" title="Record return" aria-label="Record return" onClick={() => setDlg({ kind: 'return', sale: s })}>
                               <Icon name="returns" size={16} />
@@ -559,7 +795,20 @@ export default function Sales() {
           )}
         </>
       )}
+      {tab === 'sales' && pendingList.length > 0 && !dlg && (
+        <PendingSettlementsDialog
+          sales={pendingList}
+          onSaved={(msg) => setNotice(msg)}
+        />
+      )}
       {dlg?.kind === 'add' && <AddSaleDialog onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'settlement' && (
+        <EditSettlementDialog
+          sale={dlg.sale}
+          onClose={() => setDlg(null)}
+          onSaved={(msg) => setNotice(msg)}
+        />
+      )}
       {dlg?.kind === 'return' && <ReturnDialog sale={dlg.sale} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'combo' && (
         <MapUnmappedComboDialog

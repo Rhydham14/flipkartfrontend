@@ -14,12 +14,26 @@ const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const KIND = {
   new_order: ['orders', 'var(--primary)'],
   label_ready: ['send', 'var(--ok)'],
+  listing_live: ['check', 'var(--ok)'],
   sale_recorded: ['cart', 'var(--ok)'],
   return_recorded: ['returns', 'var(--bad)'],
   inventory_alert: ['products', 'var(--warn)'],
   unmapped_sku: ['link', 'var(--primary)'],
   task: ['check', 'var(--warn)'],
 };
+
+export function showOsNotification(title, body, tag) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, { body, tag });
+  } catch {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistration) {
+      navigator.serviceWorker.getRegistration().then((reg) => {
+        reg?.showNotification?.(title, { body, tag });
+      }).catch(() => {});
+    }
+  }
+}
 
 // Polls the server for new orders, orders ready for a label, and today's open tasks.
 // "Unread" is remembered per browser. Desktop pop-ups only work while the app is open in a tab.
@@ -44,10 +58,8 @@ export function useNotifications(enabled) {
           window.dispatchEvent(new Event('accounts-changed'));
         }
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          fresh.slice(0, 3).forEach((e) => {
-            try { new Notification(e.title, { body: e.text, tag: e.id }); } catch {}
-          });
-          if (fresh.length > 3) { try { new Notification('Seller Hub', { body: `${fresh.length - 3} more updates`, tag: 'more' }); } catch {} }
+          fresh.slice(0, 3).forEach((e) => showOsNotification(e.title, e.text, e.id));
+          if (fresh.length > 3) showOsNotification('Seller Hub Pro', `${fresh.length - 3} more updates`, 'more');
         }
       }
       known.current = ids;

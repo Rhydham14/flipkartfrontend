@@ -75,8 +75,8 @@ function EditProduct({ item, onClose }) {
             <input type="number" min="0" step="0.01" value={f.costPrice} onChange={set('costPrice')} required />
           </div>
           <div style={{ flex: 1 }}>
-            <label>Bank settlement per unit (₹)</label>
-            <input type="number" min="0" step="0.01" value={f.bankSettlement} onChange={set('bankSettlement')} required />
+            <label>Bank settlement per unit (₹, optional)</label>
+            <input type="number" min="0" step="0.01" value={f.bankSettlement} onChange={set('bankSettlement')} />
           </div>
         </div>
         <div className="infobox" style={{ marginTop: 8, marginBottom: 10 }}>
@@ -237,7 +237,7 @@ function AddProduct({ onClose }) {
             <input type="number" min="0" step="0.01" value={f.costPrice} onChange={set('costPrice')} />
           </div>
           <div style={{ flex: 1 }}>
-            <label>Bank settlement per unit (₹)</label>
+            <label>Bank settlement per unit (₹, optional)</label>
             <input type="number" min="0" step="0.01" value={f.bankSettlement} onChange={set('bankSettlement')} />
           </div>
         </div>

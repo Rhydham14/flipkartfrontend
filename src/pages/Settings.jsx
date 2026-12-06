@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api, dt } from '../api';
 import { GEMINI_KEY_URL } from '../config.js';
 import { ErrorBox, useAction } from '../components/ui.jsx';
+import { showOsNotification } from '../components/Notifications.jsx';
 
 function GeminiSettings() {
   const [st, setSt] = useState(null);
@@ -62,6 +63,55 @@ function GeminiSettings() {
   );
 }
 
+function DeviceNotifications() {
+  const [perm, setPerm] = useState(() => (typeof Notification === 'undefined' ? 'unsupported' : Notification.permission));
+  const [msg, setMsg] = useState('');
+  const a = useAction();
+
+  const enable = async () => {
+    if (typeof Notification === 'undefined') return;
+    const res = await Notification.requestPermission();
+    setPerm(res);
+    if (res === 'granted') {
+      showOsNotification('Seller Hub Pro', 'Desktop alerts are now enabled for orders and QC-passed listings.', 'test-enable');
+      setMsg('Desktop alerts enabled.');
+    }
+  };
+
+  const test = () =>
+    a.run(async () => {
+      setMsg('');
+      if (perm === 'granted') {
+        showOsNotification('Seller Hub Pro — Test alert', 'Device alerts are working for orders, sales, and active listings.', 'test-' + Date.now());
+      }
+      const r = await api('/notifications/test-push', { method: 'POST' });
+      setMsg(
+        r.devices > 0
+          ? `Sent test notification (${r.devices} mobile device${r.devices === 1 ? '' : 's'}).`
+          : perm === 'granted'
+          ? 'Sent desktop notification. Open the mobile app once to register mobile push alerts.'
+          : 'Enable desktop alerts or open the mobile app to register a device.'
+      );
+    });
+
+  return (
+    <div className="card">
+      <h3>Device Notifications</h3>
+      <p className="muted">
+        Receive OS-level alerts on your desktop and mobile devices when new orders arrive, sales sync, or a Flipkart listing passes QC and goes active.
+      </p>
+      <ErrorBox error={a.error} />
+      {msg && <div className="okbox">{msg}</div>}
+      <div className="row">
+        {perm === 'default' && <button className="primary" onClick={enable}>Turn on desktop alerts</button>}
+        {perm === 'granted' && <span className="tag ok">Desktop alerts on</span>}
+        {perm === 'denied' && <span className="tag late">Blocked in browser settings</span>}
+        <button disabled={a.busy} onClick={test}>{a.busy ? 'Sending…' : 'Send test notification'}</button>
+      </div>
+    </div>
+  );
+}
+
 export default function Settings({ status, onChange }) {
   const [logs, setLogs] = useState([]);
   const { busy, error, run } = useAction();
@@ -81,6 +131,7 @@ export default function Settings({ status, onChange }) {
         <ErrorBox error={error} />
         <button className="danger" disabled={busy} onClick={disconnect}>Use different Flipkart keys</button>
       </div>
+      <DeviceNotifications />
       <GeminiSettings />
       <details className="card">
         <summary>Advanced tools (for developers)</summary>
