@@ -174,6 +174,36 @@ export default function Overview({ d, days }) {
         </Card>
       </div>
 
+      {d.topVerticals?.length > 0 && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <div className="dcard-head">
+            <div><h3>Orders by vertical</h3><div className="muted small">Last {days} days · pick your best-performing Flipkart vertical</div></div>
+            <Link to="/verticals">View all verticals</Link>
+          </div>
+          <div className="tp">
+            <div className="tp-head"><span>#</span><span>Vertical</span><span>Order share</span><span>Orders</span></div>
+            {d.topVerticals.map((v, i) => {
+              const share = Math.round((v.orderShare || 0) * 100);
+              const col = [C.blue, C.green, C.violet, C.amber, C.pink, C.red][i % 6];
+              return (
+                <div className="tp-row" key={v.key}>
+                  <span className="muted">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="tp-name">
+                    <span>
+                      {v.name}
+                      <span className="muted small"> · {v.activeListingsCount} listings · {v.ordersPerListing}/listing · {inr(v.revenue)}</span>
+                      {v.primaryCategoryPath && <div className="muted small">{v.primaryCategoryPath}</div>}
+                    </span>
+                  </span>
+                  <span className="tp-bar"><i style={{ width: `${Math.max(share, v.orders ? 4 : 0)}%`, background: col }} /></span>
+                  <span className="tp-pct" style={{ color: col, background: `color-mix(in srgb, ${col} 14%, transparent)` }}>{v.orders}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="dgrid three">
         <Card title="Volume vs cancellations" sub={per(size)}>
           <ResponsiveContainer width="100%" height={210}>

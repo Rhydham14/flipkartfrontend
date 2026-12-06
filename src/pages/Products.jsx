@@ -12,23 +12,26 @@ const LISTING = {
 const label = (s) => LISTING[s] || [String(s || 'Unknown').replace(/_/g, ' ').toLowerCase(), 'soon'];
 
 export default function Products({ refreshKey }) {
-  const [data, setData] = useState({ rows: [], statuses: [] });
+  const [data, setData] = useState({ rows: [], statuses: [], verticals: [] });
   const [status, setStatus] = useState('');
+  const [vertical, setVertical] = useState('');
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [sp, setSp] = useSearchParams();
   const [mapFsn, setMapFsn] = useState('');
-  // A task can send you here with ?map=<FSN> to start mapping that product.
+  // A task can send you here with ?map=<FSN> to start mapping that product, or ?q=<sku>.
   useEffect(() => {
     const f = sp.get('map');
+    const qParam = sp.get('q');
     if (f) { setMapFsn(f); setMapOpen(true); setSp({}, { replace: true }); }
+    else if (qParam) { setQ(qParam); setSp({}, { replace: true }); }
   }, [sp]);
   const [done, setDone] = useState(null);
   const load = useAction();
   const reload = () =>
-    load.run(async () => setData(await api('/products?' + new URLSearchParams({ ...(status && { status }), ...(q && { q }) }))));
-  useEffect(() => { reload(); }, [status, q, refreshKey]);
+    load.run(async () => setData(await api('/products?' + new URLSearchParams({ ...(status && { status }), ...(vertical && { vertical }), ...(q && { q }) }))));
+  useEffect(() => { reload(); }, [status, vertical, q, refreshKey]);
 
   const [sort, setSort] = useState({ key: 'title', dir: 'asc' });
   const [f, setF] = useState({ stock: '', traffic: '', sold: '', minImp: '', minClicks: '' });
@@ -46,8 +49,10 @@ export default function Products({ refreshKey }) {
     clicks: (p) => p.traffic?.clicks,
     ctr,
     addToCart: (p) => p.traffic?.addToCart,
+    orders: (p) => p.orders,
     units: (p) => p.units,
     revenue: (p) => p.revenue,
+    vertical: (p) => (p.vertical || '').toLowerCase(),
     lastOrder: (p) => (p.lastOrder ? new Date(p.lastOrder).getTime() : null),
   };
 
@@ -102,13 +107,23 @@ export default function Products({ refreshKey }) {
             <option value="ctr">Sort: Click rate (CTR)</option>
             <option value="addToCart">Sort: Add to cart</option>
           </>}
+          <option value="orders">Sort: Orders</option>
           <option value="units">Sort: Units sold</option>
           <option value="revenue">Sort: Sales (₹)</option>
+          <option value="vertical">Sort: Vertical</option>
           <option value="stock">Sort: Stock</option>
           <option value="sellingPrice">Sort: Your price</option>
           <option value="lastOrder">Sort: Last order</option>
         </select>
         <button onClick={() => setSort((s) => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))}>{sort.dir === 'asc' ? '▲ Low to high' : '▼ High to low'}</button>
+        {(data.verticals?.length > 0) && (
+          <select aria-label="Vertical filter" value={vertical} onChange={(e) => setVertical(e.target.value)}>
+            <option value="">All verticals</option>
+            {data.verticals.map((v) => (
+              <option key={v.vertical} value={v.vertical}>{v.vertical} ({v.count})</option>
+            ))}
+          </select>
+        )}
         <select aria-label="Stock filter" value={f.stock} onChange={setFilter('stock')}>
           <option value="">Any stock</option><option value="low">Low stock (1–10)</option><option value="out">Out of stock</option>
         </select>
@@ -122,14 +137,14 @@ export default function Products({ refreshKey }) {
           <input type="number" min="0" style={{ width: 130 }} placeholder="Min impressions" value={f.minImp} onChange={setFilter('minImp')} />
           <input type="number" min="0" style={{ width: 110 }} placeholder="Min clicks" value={f.minClicks} onChange={setFilter('minClicks')} />
         </>}
-        {filtersOn && <button onClick={() => setF({ stock: '', traffic: '', sold: '', minImp: '', minClicks: '' })}>Clear filters</button>}
+        {filtersOn && <button onClick={() => { setF({ stock: '', traffic: '', sold: '', minImp: '', minClicks: '' }); setVertical(''); }}>Clear filters</button>}
         <span className="muted small">Showing {rows.length} of {data.rows.length}</span>
       </div>
       {done && <div className="okbox">{done}</div>}
       <ErrorBox error={load.error} />
       <div className="card">
         <table>
-          <thead><tr><Th k="title">Product</Th><Th k="status">Status</Th><Th k="sellingPrice">Your price</Th><Th k="mrp">MRP</Th><Th k="stock">Stock</Th>{data.hasTraffic && <><Th k="impressions">Impressions</Th><Th k="clicks">Clicks</Th><Th k="ctr">CTR</Th><Th k="addToCart">Add to cart</Th></>}<Th k="units">Sold</Th><Th k="revenue">Sales</Th><Th k="lastOrder">Last order</Th><th></th></tr></thead>
+          <thead><tr><Th k="title">Product</Th><Th k="status">Status</Th><Th k="sellingPrice">Your price</Th><Th k="mrp">MRP</Th><Th k="stock">Stock</Th>{data.hasTraffic && <><Th k="impressions">Impressions</Th><Th k="clicks">Clicks</Th><Th k="ctr">CTR</Th><Th k="addToCart">Add to cart</Th></>}<Th k="orders">Orders</Th><Th k="units">Sold</Th><Th k="revenue">Sales</Th><Th k="lastOrder">Last order</Th><th></th></tr></thead>
           <tbody>
             {rows.map((p) => {
               const st = label(p.status);
@@ -142,6 +157,12 @@ export default function Products({ refreshKey }) {
                       <div>
                         {p.url ? <a href={p.url} target="_blank" rel="noreferrer">{p.title}</a> : p.title}
                         <div className="muted small">{p.sku}</div>
+                        {(p.vertical || p.categoryPath) && (
+                          <div className="muted small" style={{ marginTop: 2 }}>
+                            {p.vertical && <span className="tag info" style={{ marginRight: 6 }}>{p.vertical}</span>}
+                            {p.categoryPath}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </td>
@@ -157,6 +178,7 @@ export default function Products({ refreshKey }) {
                       <td>{p.traffic?.addToCart?.toLocaleString('en-IN') ?? '—'}</td>
                     </>
                   )}
+                  <td>{p.orders || 0}</td>
                   <td>{p.units}</td>
                   <td>{inr(p.revenue)}</td>
                   <td>{p.lastOrder ? dt(p.lastOrder) : '—'}</td>

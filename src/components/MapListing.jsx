@@ -105,6 +105,12 @@ export default function MapListing({ onClose, onCreated, initialFsn = '' }) {
               <div>
                 <b>{found.title}</b>
                 <div className="muted small">FSN {found.fsn}{found.price ? ` · Flipkart shows ${inr(found.price)}` : ''}{found.rating ? ` · ${found.rating}★ (${found.ratingCount})` : ''}</div>
+                {(found.vertical || found.categoryPath) && (
+                  <div className="muted small" style={{ marginTop: 2 }}>
+                    {found.vertical && <span className="tag info" style={{ marginRight: 6 }}>{found.vertical}</span>}
+                    {found.categoryPath}
+                  </div>
+                )}
                 {found.url && <a className="small" href={found.url} target="_blank" rel="noreferrer">Open on Flipkart</a>}
               </div>
             </div>

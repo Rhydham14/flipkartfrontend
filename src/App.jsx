@@ -15,6 +15,7 @@ import Products from './pages/Products.jsx';
 import Reports from './pages/Reports.jsx';
 import Explorer from './pages/Explorer.jsx';
 import Suggestions from './pages/Suggestions.jsx';
+import Verticals from './pages/Verticals.jsx';
 import Traffic from './pages/Traffic.jsx';
 import Tasks from './pages/Tasks.jsx';
 import Settings from './pages/Settings.jsx';
@@ -36,6 +37,7 @@ const HUB_SECTIONS = [
     ['/products', 'My Products', 'products'],
   ]],
   ['Grow', [
+    ['/verticals', 'Verticals', 'layers'],
     ['/suggestions', 'Market check', 'ideas'],
     ['/traffic', 'Traffic', 'traffic'],
   ]],
@@ -211,6 +213,7 @@ export default function App() {
           <Route path="/orders" element={<Orders refreshKey={sync.tick} />} />
           <Route path="/returns" element={<Returns refreshKey={sync.tick} />} />
           <Route path="/products" element={<Products refreshKey={sync.tick} />} />
+          <Route path="/verticals" element={<Verticals refreshKey={sync.tick} />} />
           <Route path="/suggestions" element={<Suggestions />} />
           <Route path="/traffic" element={<Traffic />} />
           <Route path="/settings" element={<Settings status={status} onChange={refresh} />} />
