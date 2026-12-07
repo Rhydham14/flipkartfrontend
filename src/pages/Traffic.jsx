@@ -14,8 +14,10 @@ const SELLER_HUB_TRAFFIC_URL = SELLER_HUB_URL + '/index.html#dashboard/growth/se
 export default function Traffic() {
   const [sum, setSum] = useState(null);
   const [done, setDone] = useState(null);
+  const [dedupeMsg, setDedupeMsg] = useState(null);
   const file = useRef();
   const up = useAction();
+  const dedupeAct = useAction();
 
   const refresh = async () => setSum(await api('/traffic/summary'));
   useEffect(() => { refresh(); }, []);
@@ -28,10 +30,19 @@ export default function Traffic() {
   const upload = (f) =>
     f && up.run(async () => {
       setDone(null);
+      setDedupeMsg(null);
       const res = await apiFetch('/traffic/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f });
       const d = await res.json();
       if (!res.ok) throw Object.assign(new Error(d.error), { details: d.details });
       setDone(d);
+      refresh();
+    });
+
+  const cleanDuplicates = () =>
+    dedupeAct.run(async () => {
+      setDedupeMsg(null);
+      const r = await api('/traffic/dedupe', { method: 'POST' });
+      setDedupeMsg(r.removed > 0 ? `Removed ${r.removed} duplicate row(s).` : 'No duplicate rows found.');
       refresh();
     });
 
@@ -66,7 +77,10 @@ export default function Traffic() {
         <ErrorBox error={up.error} />
         {done && (
           <div className="okbox">
-            Imported <b>{done.fileName}</b> – {done.rows} rows{done.perProduct ? ', matched per product' : ' (account totals only)'}.
+            Imported <b>{done.fileName}</b> – {done.rows} unique row{done.rows === 1 ? '' : 's'}{done.perProduct ? ', matched per product' : ' (account totals only)'}.
+            {done.duplicatesRemoved > 0 && <span> Removed {done.duplicatesRemoved} duplicate row{done.duplicatesRemoved === 1 ? '' : 's'}.</span>}
+            {done.replacedRows > 0 && <span> Updated {done.replacedRows} existing row{done.replacedRows === 1 ? '' : 's'}.</span>}
+            {done.duplicateFile && <span> (Duplicate file upload merged without adding extra entries.)</span>}
             {done.unrecognisedColumns?.length > 0 && <div className="small">Columns not used: {done.unrecognisedColumns.join(', ')}</div>}
           </div>
         )}
@@ -84,7 +98,14 @@ export default function Traffic() {
               <thead><tr><th>File</th><th>Rows</th><th>Imported</th></tr></thead>
               <tbody>{sum.imports.map((i) => <tr key={i._id}><td>{i.fileName}</td><td>{i.rows}</td><td>{dt(i.importedAt)}</td></tr>)}</tbody>
             </table>
-            <button className="danger" onClick={() => confirm('Delete all imported traffic numbers?') && api('/traffic/data', { method: 'DELETE' }).then(refresh)}>Delete imported traffic data</button>
+            {dedupeMsg && <div className="okbox" style={{ marginBottom: 10 }}>{dedupeMsg}</div>}
+            <ErrorBox error={dedupeAct.error} />
+            <div className="row" style={{ gap: 8 }}>
+              <button type="button" disabled={dedupeAct.busy} onClick={cleanDuplicates}>
+                {dedupeAct.busy ? 'Checking…' : 'Remove duplicates'}
+              </button>
+              <button className="danger" onClick={() => confirm('Delete all imported traffic numbers?') && api('/traffic/data', { method: 'DELETE' }).then(refresh)}>Delete imported traffic data</button>
+            </div>
           </>
         ) : (
           <p className="muted">Nothing imported yet.</p>
