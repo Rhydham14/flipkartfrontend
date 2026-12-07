@@ -4,6 +4,13 @@ import { SELLER_HUB_URL } from '../config.js';
 import { ErrorBox, useAction } from '../components/ui.jsx';
 
 const n = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('en-IN'));
+const dFull = (v) => {
+  if (!v) return '—';
+  const s = String(v).trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+};
 
 // Seller Hub deep link to the traffic report download page. Flipkart shows its login page
 // when there is no session and brings the seller back to this page after login; when already
@@ -78,6 +85,7 @@ export default function Traffic() {
         {done && (
           <div className="okbox">
             Imported <b>{done.fileName}</b> – {done.rows} unique row{done.rows === 1 ? '' : 's'}{done.perProduct ? ', matched per product' : ' (account totals only)'}.
+            {(done.fromDate || done.toDate) && <span> ({dFull(done.fromDate)} to {dFull(done.toDate)})</span>}
             {done.duplicatesRemoved > 0 && <span> Removed {done.duplicatesRemoved} duplicate row{done.duplicatesRemoved === 1 ? '' : 's'}.</span>}
             {done.replacedRows > 0 && <span> Updated {done.replacedRows} existing row{done.replacedRows === 1 ? '' : 's'}.</span>}
             {done.duplicateFile && <span> (Duplicate file upload merged without adding extra entries.)</span>}
@@ -92,11 +100,21 @@ export default function Traffic() {
           <>
             <p>
               Impressions <b>{n(sum.impressions)}</b> · Clicks <b>{n(sum.clicks)}</b> · Add to cart <b>{n(sum.addToCart)}</b> · Orders <b>{n(sum.orders)}</b>
-              {sum.from && <span className="muted"> ({sum.from} to {sum.to})</span>}
+              {sum.from && <span className="muted"> ({dFull(sum.from)} to {dFull(sum.to)})</span>}
             </p>
             <table>
-              <thead><tr><th>File</th><th>Rows</th><th>Imported</th></tr></thead>
-              <tbody>{sum.imports.map((i) => <tr key={i._id}><td>{i.fileName}</td><td>{i.rows}</td><td>{dt(i.importedAt)}</td></tr>)}</tbody>
+              <thead><tr><th>File</th><th>From</th><th>To</th><th>Rows</th><th>Imported</th></tr></thead>
+              <tbody>
+                {sum.imports.map((i) => (
+                  <tr key={i._id}>
+                    <td>{i.fileName}</td>
+                    <td>{dFull(i.fromDate)}</td>
+                    <td>{dFull(i.toDate)}</td>
+                    <td>{i.rows}</td>
+                    <td>{dt(i.importedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
             </table>
             {dedupeMsg && <div className="okbox" style={{ marginBottom: 10 }}>{dedupeMsg}</div>}
             <ErrorBox error={dedupeAct.error} />
